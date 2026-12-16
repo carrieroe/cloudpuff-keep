@@ -1,12 +1,7 @@
 'use strict';
-// New-look title sky, floating islands, softer panels and the heads-up display. Positions on the title screen are the game's own.
+// New-look title sky, the castle, softer panels and the heads-up display. Positions on the title screen are the game's own.
 const FLOAT = {};
 function buildIslands() {
-  const island = (w, h, f) => { const c = prop5(w, h, f).canvas(); c.art = true; return c; };
-  const base = (g, cx, y, w) => { form(g, P5([[cx - w, y], [cx + w, y], [cx + w * 0.72, y + 12], [cx + w * 0.42, y + 15], [cx + w * 0.2, y + 27], [cx - w * 0.1, y + 20], [cx - w * 0.4, y + 22], [cx - w * 0.7, y + 10]]), ['#e8b8d0', '#b484c4', '#7c5cb0', '#54408c'], '#382c74', { cuts: [-0.4, 0.2, 0.7] }); form(g, R5(cx, y, w + 2, 7, 2.2), ['#e0f48c', '#a0dc74', '#54b07c'], '#23606a', { cuts: [-0.2, 0.5] }); };
-  const lay = (g, q, x, y) => q.d.forEach((c, i) => { if (c) g.set(x + i % q.w, y + Math.floor(i / q.w), c); });
-  FLOAT.left = island(96, 108, g => { base(g, 48, 72, 42); lay(g, hillHouse(), 11, 18); lay(g, toad5(['#ffd0b4', '#f894a4', '#d46098', '#9c50a4']), 60, 28); });
-  FLOAT.right = island(106, 124, g => { base(g, 53, 92, 46); lay(g, keepDoor(), 5, 6); });
   FLOAT.puff = [0, 1, 2].map(n => { const w = 70 + n * 34, h = 40 + n * 10, b = new Buf(w, h), list = []; for (let i = 0; i < 5 + n; i++) { const t = i / (4 + n); list.push([14 + t * (w - 28), h - 12 - Math.sin(t * Math.PI) * h * 0.34, 9 + Math.sin(t * Math.PI) * (6 + n * 3)]); } puffs(b, list, PUFF_BACK, ['#a8a0ec', '#d4c8fa', '#f4e4f8', '#fffaf6']); return b.done(); });
 }
 // The home page flies over a sky world: every layer is a strip that wraps around, and nearer strips pass faster.
@@ -31,13 +26,45 @@ function buildScenery(w, h, ty, big) {
   // the tall cloud the name rests on
   const C = 170, tb = new Buf(340, 170), tower = [[0, -6, 40], [-44, 14, 38], [46, 12, 40], [-92, 40, 36], [94, 42, 38], [0, 34, 50], [-60, 60, 44], [62, 62, 44], [-130, 66, 28], [132, 68, 28]].map(([dx, dy, r]) => [C + dx, 52 + dy, r]);
   puffs(tb, tower, [[0, 2, 1.5], [0, 1, 0], [-2, -4, -5], [-4, -10, -13]], ['#9c94ec', '#c8c0fa', '#e4daff', '#f6eeff']); SKY.tower = tb.done();
+  const name0 = ty / k; SKY.ground = Math.round(Math.min(H0 - 8, (VH - 121) / k + 20)); const ch = Math.round(clamp(SKY.ground - name0 + 44, 130, 470)); SKY.castle = buildCastle(Math.round(Math.max(w * 0.27, Math.min(w * 0.42, ch * 0.64))), ch);
   // little islands that drift by, one with a waterfall
   const isle = (fall, tree) => { const c = prop5(46, 62, g => { if (fall) { g.rect(29, 25, 5, 34, '#c8ecff').rect(30, 25, 2, 34, '#ffffff'); for (let i = 0; i < 6; i++) g.rect(28 + (i * 3) % 7, 54 + i, 3, 1, '#ffffff'); } form(g, P5([[3, 25], [43, 25], [35, 33], [27, 36], [22, 45], [17, 37], [9, 33]]), ['#e4c4e0', '#b898d4', '#8870bc', '#6450a0'], '#5c4c9c', { cuts: [-0.4, 0.2, 0.7] }); form(g, R5(23, 24, 21, 5, 2.2), ['#e0f49c', '#a8e08c', '#68bc94'], '#3c8088', { cuts: [-0.2, 0.5] }); if (tree) { trunk5(g, 16, 14, 24, 3); form(g, circ([11, 12, 7, 6], [20, 11, 7, 7], [16, 6, 7, 6]), tree, '#8c3c74', { cuts: [-0.3, 0.3, 0.8] }); } }).canvas(); c.art = true; return c; };
   SKY.isles = [isle(1, ['#ffe4ec', '#ffb4cc', '#ec84b0', '#b060a0']), isle(0, ['#ecf8b0', '#a8e08c', '#5cb494', '#3c8088'])];
 }
+// Cloudpuff Keep itself: a castle on a floating island. W is half its width, H its height from the ground to the tallest tip, in art pixels.
+function buildCastle(W, H) {
+  const X = Math.round(W + 34), Y = Math.round(H + 8), b = new Buf(X * 2, Y + 104), U = l => l.map(u32), a = W / 170;
+  const stone = U(['#fffaf4', '#f0e8fc', '#d4ccf6', '#aea6e6', '#8c84d0']), blue = U(['#b4c8ff', '#8ca0f8', '#6874e0', '#4a50b4']), rose = U(['#ffd0dc', '#fca0bc', '#dc70a4', '#a44c94']), line = u32('#544c9c'), gold = u32('#ffe490'), warm = u32('#ffd070'), lit = u32('#fff8d0');
+  const tone = (t, y) => { const j = t + (hash(Math.floor(y / 3), 17) - 0.5) * 0.14; return j < -0.36 ? 1 : j < -0.08 ? 0 : j < 0.16 ? 1 : j < 0.34 ? 2 : 3; };
+  const block = (x, w, up, lo, seed) => { const x0 = Math.round(X + x - w / 2), y0 = Math.round(Y - up), y1 = Math.round(Y - lo); b.rect(x0 - 1, y0 - 1, w + 2, y1 - y0 + 1, line); for (let y = y0; y < y1; y++) for (let i = 0; i < w; i++) { const n = tone((i + 0.5) / w - 0.5, y), low = y1 - y < 10 ? 1 : 0; b.put(x0 + i, y, stone[Math.min(4, n + low)]); } for (let i = 0; i < w * (y1 - y0) / 150; i++) { const y = y0 + 5 + Math.floor(hash(i, seed) * (y1 - y0 - 9)), q = 2 + Math.floor(hash(i, seed + 1) * (w - 9)); b.rect(x0 + q, y, 5, 1, stone[Math.min(4, tone(q / w - 0.5, y) + 1)]); } };
+  const teeth = (x, w, up) => { const x0 = Math.round(X + x - w / 2), y = Math.round(Y - up), n = Math.max(3, Math.round(w / 8)) * 2 - 1; b.rect(x0 - 3, y - 1, w + 6, 5, line); b.rect(x0 - 2, y, w + 4, 3, stone[1]); b.rect(x0 - 2, y + 2, w + 4, 1, stone[3]); for (let i = 0; i < n; i += 2) { const p = Math.round(x0 - 2 + (w + 4) * i / n), q = Math.round(x0 - 2 + (w + 4) * (i + 1) / n) - p; b.rect(p - 1, y - 5, q + 2, 5, line); b.rect(p, y - 4, q, 5, stone[i / n < 0.6 ? 0 : 2]); } };
+  const flags = [], roof = (x, w, up, h, C) => { const cx = X + x, y0 = Math.round(Y - up); for (const pad of [1, 0]) for (let i = 0; i <= h; i++) { const t = i / h, r = (w / 2 + 4) * (0.12 * t + 0.88 * Math.pow(t, 1.25)) + pad, y = y0 - h + i; for (let p = Math.round(cx - r); p < Math.round(cx + r); p++) { const s = (p - cx) / r + (hash(Math.floor(i / 3), 23) - 0.5) * 0.16; b.put(p, y, pad ? line : i % 9 === 8 && i > 8 ? C[Math.min(3, (s < -0.2 ? 0 : s < 0.35 ? 1 : 2) + 1)] : C[s < -0.2 ? 0 : s < 0.35 ? 1 : 2]); } } b.rect(Math.round(cx - w / 2 - 5), y0 + 1, w + 10, 3, line); b.rect(Math.round(cx - w / 2 - 4), y0 + 1, w + 8, 2, C[3]); b.rect(Math.round(cx) - 1, y0 - h - 5, 2, 6, gold); flags.push([Math.round(cx), y0 - h - 5]); };
+  const pane = (x, up, w = 6, h = 10) => { const x0 = Math.round(X + x - w / 2), y = Math.round(Y - up); b.rect(x0 - 1, y, w + 2, h + 1, line); b.rect(x0, y - 1, w, 1, line); b.rect(x0, y, w, h, warm); b.rect(x0, y, w >> 1, h - 3, lit); b.rect(x0 + (w >> 1) - 1, y, 1, h, u32('#c87c74')); };
+  const tower = (x, w, up, rh, C, lo = 0) => { w = Math.max(12, Math.round(w * a)); block(x * a, w, up * H, lo, Math.round(x + 300)); roof(x * a, w, up * H, Math.round(rh * H), C); for (let y = up * H - 11; y > 40 * H / 200 + lo; y -= 34) pane(x * a, y, w > 24 ? 8 : 6, w > 24 ? 13 : 9); };
+  const wall = (x, w, up) => { w = Math.round(w * a); block(x * a, w, up * H, 0, Math.round(x + 600)); teeth(x * a, w, up * H); };
+  // the rock it stands on: a lit left face, a shaded right one, long roots in the middle
+  const rock = U(['#e8c4e4', '#c098d8', '#9474c4', '#6c58ac']), R = W + 22; for (let x = -R; x < R; x++) { const t = x / R, e = Math.sqrt(1 - t * t), col = Math.floor((x + R) / 7), d = 6 + e * 20 + Math.pow(1 - Math.abs(t), 1.4) * 44 * (0.55 + hash(col, 81) * 0.6) + hash(Math.floor(x / 2), 82) * 4; for (let y = 0; y < d; y++) { const s = t * 0.9 + (hash(col, 83) - 0.5) * 0.9 + y / d * 0.7; b.put(X + x, Y + y + 2, y > d - 2 ? line : rock[s < -0.15 ? 0 : s < 0.35 ? 1 : s < 0.85 ? 2 : 3]); } }
+  // back to front: far spires, the great keep, side towers, then the walls and the gate
+  tower(-40, 26, 0.6, 0.2, rose); tower(40, 26, 0.6, 0.2, rose); tower(-92, 24, 0.46, 0.18, blue); tower(92, 24, 0.46, 0.18, blue); tower(0, 46, 0.7, 0.28, blue); wall(-62, 70, 0.36); wall(62, 70, 0.36);
+  for (const s of [-1, 1]) { pane(s * 52 * a, H * 0.28, 8, 13); pane(s * 74 * a, H * 0.28, 8, 13); tower(s * 112, 30, 0.42, 0.2, rose); wall(s * 134, 34, 0.2); tower(s * 154, 22, 0.28, 0.17, blue); tower(s * 30, 22, 0.42, 0.16, blue); }
+  wall(0, 44, 0.38); const gw = Math.round(13 * a) + 2, gh = Math.round(H * 0.2); b.ell(X, Y - gh, gw + 3, gw + 3, line); b.rect(X - gw - 3, Y - gh, gw * 2 + 6, gh, line); b.ell(X, Y - gh, gw + 2, gw + 2, stone[1]); b.rect(X - gw - 2, Y - gh, gw * 2 + 4, gh, stone[1]); b.ell(X, Y - gh, gw, gw, line); b.rect(X - gw, Y - gh, gw * 2, gh, line); b.ell(X, Y - gh + 1, gw - 1, gw - 1, u32('#8858b0')); b.rect(X - gw + 1, Y - gh + 1, gw * 2 - 2, gh, u32('#8858b0')); b.rect(X - gw + 3, Y - gh, 3, gh, u32('#b080d0')); b.rect(X, Y - gh - gw + 1, 1, gh + gw, line); b.rect(X - 4, Y - Math.round(gh * 0.45), 2, 3, gold); b.rect(X + 3, Y - Math.round(gh * 0.45), 2, 3, gold);
+  const sy = Math.round(Y - H * 0.335); b.rect(X - 1, sy - 4, 3, 9, gold); b.rect(X - 4, sy - 1, 9, 3, gold); b.rect(X - 2, sy - 2, 5, 5, lit); // a star over the gate
+  // lawn, path and round bushes
+  for (const [r, dy, c] of [[R + 1, 2, '#3c8088'], [R, 0, '#68bc94'], [R - 2, -1, '#a8e08c'], [R - 12, -2, '#d4f498']]) b.ell(X, Y + 2 + dy, r, r > R - 3 ? 6 : 3, u32(c)); for (let i = 0; i < 70; i++) { const x = Math.floor((hash(i, 91) - 0.5) * R * 1.9); b.rect(X + x, Y + 6, 2, 2 + Math.floor(hash(i, 92) * 5), u32(i % 3 ? '#68bc94' : '#3c8088')); } b.ell(X, Y + 2, gw + 5, 4, u32('#fff0e4')); b.ell(X + 2, Y + 4, gw + 7, 3, u32('#e4ccec'));
+  const bush = []; for (const s of [-1, 1]) for (const [x, r] of [[26, 6], [60, 8], [70, 6], [88, 7], [132, 8], [142, 6], [172, 8]]) bush.push([X + s * x * a, Y - r * 0.5 + 2, r]); puffs(b, bush, [[0, 1, 1], [0, 0, 0], [-1, -2, -2], [-2, -3, -4]], ['#2c6c80', '#54b08c', '#98d884', '#dcf8a0']);
+  b.done(); return { img: b.c, X, Y, flags, falls: [-0.82, 0.8].map(t => Math.round(X + t * R)) };
+}
+function drawCastle(k, t) {
+  const c = SKY.castle, x0 = VW / 2 - c.X * k - SKY.lean * 9, y0 = (SKY.ground - c.Y) * k + Math.sin(G.t * 0.7) * 2.5, at = (x, y, w, h, color) => { cx.fillStyle = color; cx.fillRect(snap(x0) + x * k, snap(y0) + y * k, w * k, h * k); };
+  for (const x of c.falls) { for (let i = 0; i < 64; i += 4) { cx.globalAlpha = 1 - i / 68; at(x, c.Y + 7 + i, 7, 4, '#bce4ff'); } cx.globalAlpha = 0.9; for (let i = 0; i < 9; i++) { const y = (i * 7.3 + t * 46) % 60; at(x + i * 3 % 6, c.Y + 7 + Math.floor(y), 1, 6, '#ffffff'); } cx.globalAlpha = 1; } // water running off the edge
+  cx.drawImage(c.img, snap(x0), snap(y0), c.img.width * k, c.img.height * k);
+  for (const x of c.falls) { at(x, c.Y + 5, 7, 3, '#e4f6ff'); for (let i = 0; i < 5; i++) { const q = (t * 0.6 + i / 5) % 1; cx.globalAlpha = (1 - q) * 0.8; at(x - 3 + Math.round(i * 3 - q * 4), c.Y + 62 + Math.round(q * 10), 3, 2, '#ffffff'); } cx.globalAlpha = 1; }
+  for (const [dx, dy, i, f] of [[-1, 12, 0, 1], [0.98, 16, 1, -1], [-0.5, 34, 1, -1], [0.52, 30, 0, 1]]) { const q = FLOAT.puff[i]; cx.drawImage(q, snap(x0 + (c.X * (1 + dx * 0.86) - q.width / 2) * k + Math.sin(G.t * 0.5 + dx * 3) * 4 * f), snap(y0 + (c.Y + dy - q.height / 2) * k), q.width * k, q.height * k); }
+  c.flags.forEach(([x, y], i) => { for (let j = 0; j < 9; j++) at(x + 1 + j, y - 3 + Math.round(Math.sin(t * 5 - j * 0.7 + i) * j * 0.16), 1, 5 - (j >> 1), i % 2 ? '#ffd47c' : '#ff9cbc'); });
+}
 function drawNewSky() {
   const k = artK(), w = Math.ceil(VW / k), h = Math.ceil(VH / k), big = VW > 390 ? 4 : 3, q = VH < 360 ? 1 : 2, ty = Math.max(4, Math.min(VH - 130 - q * 38 - big * 9, VH * 0.3)), key = [w, h, S].join(), t = G.t * SKY.calm;
-  if (!FLOAT.left) buildIslands(); if (SKY.key !== key) { SKY.key = key; buildScenery(w, h, ty, big); }
+  if (!FLOAT.puff) buildIslands(); if (SKY.key !== key) { SKY.key = key; buildScenery(w, h, ty, big); }
   if (!In.touch && In.mx >= 0 && In.mx <= VW) SKY.lean += ((In.mx / VW - 0.5) * SKY.calm - SKY.lean) * 0.05; // the view leans a little after the mouse
   const put = (img, x, y) => { const iw = img.width * k; if (x < VW && x + iw > 0) cx.drawImage(img, snap(x), snap(y), iw, img.height * k); };
   const roll = l => { const iw = l.img.width * k; let x = -(((t * l.v * k + SKY.lean * l.v * 0.5) % iw) + iw) % iw; for (; x < VW; x += iw) put(l.img, x, l.y * k); }, wrap = (i, iw, v, gap) => VW - ((i * gap + t * v) % (VW + iw + 80) + VW + iw + 80) % (VW + iw + 80);
@@ -49,8 +76,7 @@ function drawNewSky() {
   // a small flock, wings beating
   const fx = wrap(0, 60, 15, 0), fy = (SKY.H0 - 92) * k; cx.fillStyle = '#6c64b8'; for (let i = 0; i < 5; i++) { const X = snap(fx + i * 9 * k * 1.4), Y = snap(fy + Math.abs(i - 2) * 5 * k + Math.sin(G.t + i) * 2), u = Math.sin(G.t * 7 + i * 1.3) > 0 ? -1 : 1; cx.fillRect(X, Y, k, k); cx.fillRect(X - 2 * k, Y + u * k, 2 * k, k); cx.fillRect(X + k, Y + u * k, 2 * k, k); }
   roll(hills); for (let i = 0; i < 3; i++) { const img = SKY.isles[i % 2]; put(img, wrap(i, img.width * k, 13 + i * 2, VW * 0.45 + 37), (SKY.H0 - 66 + i % 2 * 20) * k + Math.sin(G.t * 0.9 + i * 2) * 2); }
-  const off = Math.min(VW / 2 - 4, 236), isles = () => { for (const [img, x, p] of [[FLOAT.left, VW / 2 - off + 24, 0], [FLOAT.right, VW / 2 + off - 24, 2]]) { const iw = img.width * k, ih = img.height * k; cx.drawImage(img, snap(clamp(x - iw / 2, 2, VW - iw - 2)), snap(VH - 112 - ih + 10 + Math.sin(G.t * 1.3 + p) * 2.5), iw, ih); } };
-  const banks = SKY.layers.slice(SKY.banks); banks.forEach((l, i) => { if (i === banks.length - 1) isles(); roll(l); if (i < banks.length - 2) { const img = SKY.isles[i % 2], z = 1 + i % 2; cx.save(); cx.translate(snap(wrap(i + 1, img.width * k * z, l.v + 3, VW * 0.4 + 23)), snap((l.y + banks[0].img.height * 0.28) * k + Math.sin(G.t * 0.8 + i) * 2)); cx.scale(k * z, k * z); cx.drawImage(img, 0, 0); cx.restore(); } });
+  const banks = SKY.layers.slice(SKY.banks); banks.forEach((l, i) => { roll(l); if (!i) drawCastle(k, t); if (i < banks.length - 2) { const img = SKY.isles[i % 2], z = 1 + i % 2; cx.save(); cx.translate(snap(wrap(i + 1, img.width * k * z, l.v + 3, VW * 0.4 + 23)), snap((l.y + banks[0].img.height * 0.28) * k + Math.sin(G.t * 0.8 + i) * 2)); cx.scale(k * z, k * z); cx.drawImage(img, 0, 0); cx.restore(); } });
 }
 
 // panels and buttons: flat and soft. Round corners, one pastel fill, a thin line in a deeper tone of the same colour, nothing raised.
