@@ -100,8 +100,8 @@ const newDrawEnd = function (won) {
   button('Again', VW / 2 - 88, y + 154, 84, startRun); button('Title', VW / 2 + 4, y + 154, 84, () => { G.state = 'title'; }, { fill: '#5a64a8' });
 };
 
-// copies of the title screen and the pointer, with the new sky and sparkles
-const newDrawTitle = function () {
+// the title screen and the pointer, with the new sky and sparkles
+const drawTitlePage = function () {
   drawAhead();
   drawNewSky();
   const big = VW > 390 ? 4 : 3, k = VH < 360 ? 1 : 2;
@@ -110,23 +110,57 @@ const newDrawTitle = function () {
   drawBroomRider(h.id, VW / 2, hy, 1, -0.1 + Math.sin(G.t * 2) * 0.04, k);
   for (let i = 0; i < 4; i++) { const t = (G.t * 0.7 + i / 4) % 1; cx.globalAlpha = 1 - t; center(SPR.fx[i % 2 ? 'star' : 'heart'], VW / 2 - 30 * k - t * 50, hy + Math.sin(i * 3 + t * 5) * 8); } cx.globalAlpha = 1;
   text('Cloudpuff Keep', VW / 2, ty, { a: 1, k: big, c: '#ffffff', c2: '#ffe9a0', o: '#39407a' });
-  const cw = Math.min(84, (VW - 20) / 4 - 4), tot = (cw + 4) * 4 - 4, y = VH - 112;
+  const cw = Math.min(84, (VW - 20) / 4 - 4), tot = (cw + 4) * 4 - 4, y = VH - 90;
   HEROES.forEach((q, i) => {
     const x = (VW - tot) / 2 + i * (cw + 4), on = i === G.sel;
     panel(x, y, cw, 54, on ? '#ffe9a0' : over(x, y, cw, 54) ? '#ffffff' : '#fff9e2', on ? '#d9485a' : INK);
     const beat = jig(G.t * (on ? 8 : 5) + i * 1.3), H = SPR.hero[q.id];
     jelly(on ? H.happy : (G.t + i) % 3 < 0.14 ? H.blink : H.f[0], x + cw / 2, y + 43, Math.min(beat, 0.15) * (on ? 0.1 : 0.05)); // mostly a downward squish, so hats and ears stay inside the box
-    text(q.name, x + cw / 2, y + 42, { a: 1 });
+    text(q.name, x + cw / 2, y + 42, { a: 1, o: '#7460b0' });
     btns.push({ x, y, w: cw, h: 54, f: () => { G.sel = i; Snd.play('pop'); } });
   });
-  const M = mode(), mx = VW / 2 + 46; // picking a mode shows what it does in place of the hero line
-  text(over(mx, VH - 42, 78, 20) || G.t - (G.diffT ?? -9) < 2.5 ? M.desc : h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 55, { a: 1 });
-  button(M.name, mx, VH - 42, 78, () => setMode(G.diff + 1), { fill: M.color });
-  button('Play', VW / 2 - 42, VH - 42, 84, startRun);
+  text(h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 32, { a: 1 });
+  // the one big button, between the broom and the heroes; it opens the mode pop-up
+  button('Play', VW / 2 - 66, VH - 121, 132, openModes, { h: 28, k: 2 });
   const hint = In.touch ? 'Left thumb moves, right thumb aims and fires' : 'WASD move   Mouse aim and fire   Space dodge   E use   Q hush bell   R reload';
   if (textWidth(hint) < VW - 8) text(hint, VW / 2, VH - 14, { a: 1 });
-  if (G.best) text((G.best.won ? MODES[G.best.mode || 0].name + ' clear: ' + clock(G.best.t) : 'Best: floor ' + G.best.floor + ', ' + G.best.kills + ' foes'), 6, VH - 37);
-  button(Snd.muted ? 'Sound off' : 'Sound on', VW - 62, VH - 41, 58, () => Snd.mute(), { fill: '#5a64a8', h: 18 });
+  if (G.best) text((G.best.won ? MODES[G.best.mode || 0].name + ' clear: ' + clock(G.best.t) : 'Best: floor ' + G.best.floor + ', ' + G.best.kills + ' foes'), 6, 9);
+  button(Snd.muted ? 'Sound off' : 'Sound on', VW - 62, 5, 58, () => Snd.mute(), { fill: '#5a64a8', h: 18 });
+};
+
+// --- mode pop-up: Play opens it, choosing a mode starts the run -------------------------------------------------
+const MODE_PAL = ['marsh', 'kettle', 'boo'];
+let modesOpen = false, modeAt = 0, modeMx = 0, modeMy = 0;
+function openModes() { modesOpen = true; modeAt = G.diff; modeMx = In.mx; modeMy = In.my; G.modeT = G.t; Snd.play('pop'); }
+function closeModes() { modesOpen = false; Snd.play('pop'); }
+function startMode(i) { modesOpen = false; if (i !== G.diff) setMode(i); startRun(); }
+function drawModes() {
+  veil('rgba(52,40,110,.5)'); btns = [];
+  const w = Math.min(VW - 12, 316), h = 138, x = (VW - w) / 2, y = (VH - h) / 2 + Math.max(0, 0.12 - (G.t - G.modeT)) * 60, n = MODES.length, cw = (w - 20 - (n - 1) * 6) / n, cy = y + 48;
+  panel(x, y, w, h); const moved = In.mx !== modeMx || In.my !== modeMy; modeMx = In.mx; modeMy = In.my; // the mouse only takes over from the keys when it moves
+  MODES.forEach((m, i) => { const bx = x + 10 + i * (cw + 6); if (moved && over(bx, cy, cw, 62)) modeAt = i; });
+  text('Pick a mode', VW / 2, y + 9, { a: 1, o: '#7460b0' }); text(MODES[modeAt].desc, VW / 2, y + 28, { a: 1, o: '#7460b0' });
+  MODES.forEach((m, i) => {
+    const bx = x + 10 + i * (cw + 6), on = i === modeAt, s = SPR.foe[MODE_PAL[i]]; const tone = SOFT[m.color]; panel(bx, cy, cw, 62, on ? tone : mix(tone, '#ffffff', 0.5));
+    shadow(bx + cw / 2, cy + 43, 12); jelly(on ? s.happy : s.f[0], bx + cw / 2, cy + 44, jig(G.t * (on ? 8 : 4) + i) * (on ? 0.08 : 0.03));
+    text(m.name, bx + cw / 2, cy + 48, { a: 1, o: deepOf(tone) });
+    btns.push({ x: bx, y: cy, w: cw, h: 62, f: () => { if (In.touch && modeAt !== i) { modeAt = i; Snd.play('pop'); } else startMode(i); } }); // no hovering on a phone: first tap reads, second tap starts
+  });
+  text(In.touch ? 'Tap again to start' : 'Click to start, Esc to go back', VW / 2, y + h - 18, { a: 1, o: '#7460b0' });
+  const bx = x + w - 21; button('x', bx, y + 5, 16, closeModes, { h: 16, fill: '#5a64a8' });
+  btns.push({ x, y, w, h, f: () => {} }, { x: 0, y: 0, w: VW, h: VH, f: closeModes });
+}
+const newDrawTitle = function () {
+  if (!modesOpen) return drawTitlePage();
+  const mx = In.mx; In.mx = -999; drawTitlePage(); In.mx = mx; drawModes(); // nothing behind the pop-up reacts to the mouse
+};
+const _update = update; update = function (dt) {
+  if (G.state !== 'title') { modesOpen = false; return _update(dt); }
+  const H = In.hit, n = MODES.length, go = H.Enter || H.Space, step = (H.ArrowRight || H.KeyD ? 1 : 0) - (H.ArrowLeft || H.KeyA ? 1 : 0); G.t += dt;
+  if (!modesOpen) { if (step) G.sel = (G.sel + step + HEROES.length) % HEROES.length; if (go) openModes(); return; }
+  if (step) { modeAt = (modeAt + step + n) % n; Snd.play('pop'); }
+  for (let i = 0; i < n; i++) if (H['Digit' + (i + 1)]) return startMode(i);
+  if (H.Escape) closeModes(); else if (go) startMode(modeAt);
 };
 const newDrawCursor = function () {
   if (In.touch) return;
@@ -149,7 +183,7 @@ buildCast = () => {}; // the old characters are not used here, and drawing them 
 
 buildUpper = function () {
   buildNewCast(); buildTreats();
-  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; drawXpBar = newXpBar; drawHud = newDrawHud; // ui.js has loaded by now
+  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = newDrawHud; // ui.js has loaded by now
   for (const id of NEW_FOES) SPR.foe[id] = lazyPoses(id); for (const id of NEW_BOSSES) SPR.boss[id] = lazyPoses(id);
 };
 saveBest = () => {}; // the test copy never touches the real game's best run

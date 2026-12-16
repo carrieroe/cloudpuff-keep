@@ -29,13 +29,18 @@ function drawNewSky() {
   for (const [img, x, p] of [[FLOAT.left, VW / 2 - off + 24, 0], [FLOAT.right, VW / 2 + off - 24, 2]]) { const iw = img.width * k, ih = img.height * k; cx.drawImage(img, snap(clamp(x - iw / 2, 2, VW - iw - 2)), snap(VH - 112 - ih + 10 + Math.sin(G.t * 1.3 + p) * 2.5), iw, ih); }
 }
 
-// panels: rounder corners, a violet line in place of near-black, light along the top and shade along the bottom
-const EDGE = '#4c3c94';
-const newPanel = function (x, y, w, h, fill = '#fffaf0', edge = EDGE) {
-  if (edge === INK) edge = EDGE; if (fill === '#fff9e2') fill = '#fffaf0'; else if (fill === '#f08a9c') fill = '#ff86a4'; else if (fill === '#5a64a8') fill = '#7c74dc'; else if (fill === '#8a7fa8') fill = '#8c80c4';
-  const k = 1 / S, R = (a, b, c, d, f) => { cx.fillStyle = f; cx.fillRect(a, b, c, d); }; x = snap(x); y = snap(y); w = Math.round(w); h = Math.round(h);
-  const u = artK(), body = (a, b, c, d, f) => { R(a + 3 * u, b, c - 6 * u, d, f); R(a + u, b + u, c - 2 * u, d - 2 * u, f); R(a, b + 3 * u, c, d - 6 * u, f); };
-  body(x, y, w, h, edge); body(x + u, y + u, w - 2 * u, h - 2 * u, mix(fill, '#6a4cb4', 0.24)); body(x + u, y + u, w - 2 * u, h - 2 * u - (h > 14 ? 2 * u : u), fill); R(x + 4 * u, y + 2 * u, w - 8 * u, u, mix(fill, '#ffffff', 0.65));
+// panels and buttons: flat and soft. Round corners, one pastel fill, a thin line in a deeper tone of the same colour, nothing raised.
+const SOFT = { '#fff9e2': '#fffaf4', '#f08a9c': '#ffb0c4', '#5a64a8': '#b8b0f4', '#8a7fa8': '#a49cdc', '#ffe27a': '#ffe6a4', '#ffe9a0': '#fff0c4', '#7cc48d': '#aee0bc', '#f08a5c': '#ffc0a0', '#8f6fd0': '#c4acf0' };
+const deepOf = c => mix(c, '#5c3c9c', 0.62), EDGE = '#7c6cc0';
+const newPanel = function (x, y, w, h, fill = '#fff9e2', edge = INK) {
+  fill = SOFT[fill] || fill; edge = edge === '#d9485a' ? '#ff94b0' : mix(fill, '#7c5cc4', 0.38);
+  const u = artK(), r = Math.min(9, Math.floor(h / u / 4.5)); x = snap(x); y = snap(y); w = Math.round(w / u) * u; h = Math.round(h / u) * u;
+  const body = (a, b, c, d, q, f) => { cx.fillStyle = f; for (let j = 0; j < q; j++) { const n = Math.round(q - Math.sqrt(q * q - (q - j - 0.5) ** 2)); cx.fillRect(a + n * u, b + j * u, c - 2 * n * u, u); cx.fillRect(a + n * u, b + d - (j + 1) * u, c - 2 * n * u, u); } cx.fillRect(a, b + q * u, c, d - 2 * q * u); };
+  body(x, y, w, h, r, edge); body(x + u, y + u, w - 2 * u, h - 2 * u, r - 1, fill);
+};
+const newButton = function (label, x, y, w, f, o = {}) {
+  const h = o.h || 20, k = o.k || 1, base = SOFT[o.fill || '#f08a9c'] || o.fill, c = over(x, y, w, h) ? mix(base, '#ffffff', 0.4) : base; // pointing at it only makes it lighter
+  newPanel(x, y, w, h, c); text(label, x + w / 2, y + h / 2 - 5 * k, { a: 1, k, o: deepOf(base) }); btns.push({ x, y, w, h, f });
 };
 const newXpBar = function (x, y) {
   const p = G.p, w = 84, need = XP.need(p.lvl), full = G.state === 'levelup', pop = G.t - (G.xpT === undefined ? -9 : G.xpT), u = artK();
