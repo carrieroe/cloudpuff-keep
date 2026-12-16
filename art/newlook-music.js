@@ -62,4 +62,4 @@ Snd.tick = function () {
   if (this.muted) return;
   while (this.homeT < c.currentTime + 0.4) { homeStep(c, this.home, this.homeAt++, Math.max(this.homeT, c.currentTime + 0.005)); this.homeT += HOME.beat; }
 };
-HOME.vol = 0.2; // quiet background, close to the floor songs
+HOME.vol = 0.28; // the tune sits forward, the bass stays light
