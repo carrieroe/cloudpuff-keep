@@ -301,17 +301,21 @@ function buildProps() {
 
 // --- dungeon tiles ---------------------------------------------------------------
 const THEMES = [
-  { name: 'Cloudpuff Cellar', f1: '#cdeaf0', f2: '#bfe1ea', line: '#a9d3e0', top: '#fff9e2', topHi: '#ffffff', face: '#e6ebd6', faceLo: '#c9d8cf', ice: '#fffbe8', deco: ['#ffffff', '#f7b8c0', '#8fd0e4'], bg: '#55c8f7', cloud: ['#fff9e2', '#e0e9da'] },
+  { name: 'Cloudpuff Cellar', f1: '#cdeaf0', f2: '#bfe1ea', line: '#a9d3e0', top: '#fff9e2', topHi: '#ffffff', face: '#e6ebd6', faceLo: '#c9d8cf', ice: '#fffbe8', deco: ['#ffffff', '#f7b8c0', '#8fd0e4'], bg: '#55c8f7', cloud: ['#fff9e2', '#e0e9da'], mark: 'flower' },
   { name: 'Palm Cove', f1: '#fbeabf', f2: '#f5dfab', line: '#e6c98e', top: '#5dbd72', topHi: '#8fdc86', face: '#c98a5c', faceLo: '#a86d4c', ice: '#84d27c', deco: ['#ffffff', '#ff9c8a', '#e0bd80'], bg: '#35b6cf', cloud: ['#8fe0e6', '#5fcbd9'], palms: 1 },
-  { name: 'Midnight Broomway', f1: '#c9c8f2', f2: '#b9b8e8', line: '#a3a2da', top: '#39407a', topHi: '#5a64a8', face: '#e8707c', faceLo: '#c4566e', ice: '#4a528f', deco: ['#ffe27a', '#ffffff', '#f2b8d8'], bg: '#1f2450', cloud: ['#39407a', '#2b3166'] },
+  { name: 'Midnight Broomway', f1: '#c9c8f2', f2: '#b9b8e8', line: '#a3a2da', top: '#39407a', topHi: '#5a64a8', face: '#e8707c', faceLo: '#c4566e', ice: '#4a528f', deco: ['#ffe27a', '#ffffff', '#f2b8d8'], bg: '#1f2450', cloud: ['#39407a', '#2b3166'], mark: 'star', specks: ['#ffffff', '#ffe27a', '#a3a2da'] },
 ];
-function buildTiles(th, theme) {
+function buildTiles(th) {
   const line = mix(th.line, th.f1, 0.5);
   const mk = fn => { const g = new Pix(16, 16); fn(g); return g.canvas(); };
   const base = (g, c) => { g.rect(0, 0, 16, 16, c).rect(0, 15, 16, 1, line).rect(15, 0, 1, 16, line).rect(0, 0, 15, 1, mix(c, '#ffffff', 0.45)); };
   const deco = [
     g => g.ell(8, 8, 2, 2, th.deco[0]).rect(7, 7, 1, 1, '#ffffff'),
-    g => { if (theme === 0) { [[6, 8], [10, 8], [8, 6], [8, 10]].forEach(([x, y]) => g.ell(x, y, 1.6, 1.6, '#ffffff')); g.rect(7, 7, 2, 2, '#ffd24f'); } else if (theme === 2) g.star(8, 8, 5, '#dedcfb'); else g.star(8, 8, 4.6, '#ffb59a'); },
+    g => { if (th.mark === 'flower') { [[6, 8], [10, 8], [8, 6], [8, 10]].forEach(([x, y]) => g.ell(x, y, 1.6, 1.6, '#ffffff')); g.rect(7, 7, 2, 2, '#ffd24f'); } else if (th.mark === 'star') g.star(8, 8, 5, '#dedcfb');
+      else if (th.mark === 'flake') g.line(8, 3, 8, 13, '#ffffff').line(3, 8, 13, 8, '#ffffff').line(5, 5, 11, 11, '#ffffff').line(11, 5, 5, 11, '#ffffff').rect(8, 8, 1, 1, '#9fd6ee');
+      else if (th.mark === 'leaf') g.ell(7.5, 8, 4.4, 3, '#dd7a4c').line(3, 8, 11, 8, '#f3b070').rect(12, 8, 2, 1, '#a8563e');
+      else if (th.mark === 'bolt') g.poly([[9, 2], [4, 9], [8, 9], [6, 14], [12, 7], [8.5, 7], [11, 2]], '#f5dd86');
+      else g.star(8, 8, 4.6, '#ffb59a'); },
     g => g.rect(4, 5, 2, 1, th.deco[0]).rect(10, 9, 1, 2, th.deco[1]).rect(6, 12, 2, 1, th.deco[2]),
   ];
   return {

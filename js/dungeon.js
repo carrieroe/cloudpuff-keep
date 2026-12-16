@@ -1,6 +1,6 @@
 'use strict';
 // Builds one random floor: a graph of rooms on a coarse grid, carved into a tile map.
-const TS = 16, CW = 30, CH = 22, PAD = 15; // PAD = open sky around the whole floor
+const TS = 16, CW = 42, CH = 30, PAD = 15; // CW, CH = grid cell in tiles (even, and bigger than the biggest room), PAD = open sky around the whole floor
 const rnd = (a, b) => a + Math.random() * (b - a);
 const irnd = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -20,7 +20,7 @@ function genFloor(floor) {
   const free = r => DIRS.map(([x, y]) => [r.cx + x, r.cy + y]).filter(([x, y]) => inB(x, y) && !at.has(key(x, y)));
 
   const start = add(0, 0, 'start');
-  for (let n = 6 + floor, tries = 0; n > 0 && tries < 400; tries++) {
+  for (let n = 6 + Math.min(floor, 4), tries = 0; n > 0 && tries < 400; tries++) {
     const host = Math.random() < 0.6 ? rooms[rooms.length - 1] : pick(rooms), f = free(host);
     if (!f.length || host.links.length >= 3) continue;
     add(...pick(f), 'fight', host); n--;
@@ -33,18 +33,17 @@ function genFloor(floor) {
   }
   // special rooms hang off fight rooms as dead ends; the boss is as deep as possible
   const attach = (type, hosts) => { for (const h of hosts) { const f = free(h); if (f.length) return add(...pick(f), type, h); } };
-  attach('boss', [...fights].sort((a, b) => b.depth - a.depth));
-  attach('gun', shuffle([...fights]));
-  attach('item', shuffle([...fights]));
-  attach('shop', shuffle([...fights]));
+  // a crowded map can run out of free spots, so try again until everything fits
+  if (!attach('boss', [...fights].sort((a, b) => b.depth - a.depth))) return genFloor(floor);
+  for (const t of ['gun', 'item', 'shop']) if (!attach(t, shuffle([...fights]))) return genFloor(floor);
 
   // place rooms on the tile map
   const minX = Math.min(...rooms.map(r => r.cx)), minY = Math.min(...rooms.map(r => r.cy));
   const W = (Math.max(...rooms.map(r => r.cx)) - minX+ 1) * CW + 2 * PAD, H = (Math.max(...rooms.map(r => r.cy)) - minY + 1) * CH + 2 * PAD;
   const map = new Uint8Array(W * H);
-  const size = { start: [16, 11], fight: null, boss: [26, 18], gun: [11, 9], item: [11, 9], shop: [17, 11] };
+  const size = { start: [21, 14], fight: null, boss: [36, 25], gun: [14, 11], item: [14, 11], shop: [21, 14] };
   for (const r of rooms) {
-    [r.w, r.h] = size[r.type] || [irnd(17, 25), irnd(12, 17)];
+    [r.w, r.h] = size[r.type] || [irnd(24, 34), irnd(17, 23)];
     r.mx = (r.cx - minX) * CW + CW / 2 + PAD; r.my = (r.cy - minY) * CH + CH / 2 + PAD;
     r.x = r.mx - (r.w >> 1); r.y = r.my - (r.h >> 1);
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) map[y * W + x] = 1;
@@ -70,10 +69,10 @@ function genFloor(floor) {
     const pillar = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) map[(y + j) * W + x + i] = 2; };
     if (r.type === 'fight') {
       const L = irnd(0, 4), qx = Math.floor(r.w / 4), qy = Math.floor(r.h / 4);
-      if (L === 1) for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pillar(sx ? r.x + r.w - qx - 2 : r.x + qx, sy ? r.y + r.h - qy - 2 : r.y + qy, 2, 2);
-      if (L === 2) { pillar(r.x + qx, r.my - 1, 2, 2); pillar(r.x + r.w - qx - 2, r.my - 1, 2, 2); }
-      if (L === 3) pillar(r.mx - 2, r.my - 1, 4, 2);
-      if (L === 4) { pillar(r.x + qx, r.y + qy, 4, 2); pillar(r.x + r.w - qx - 4, r.y + r.h - qy - 2, 4, 2); }
+      if (L === 1) for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) pillar(sx ? r.x + r.w - qx - 3 : r.x + qx, sy ? r.y + r.h - qy - 2 : r.y + qy, 3, 2);
+      if (L === 2) { pillar(r.x + qx, r.my - 1, 3, 3); pillar(r.x + r.w - qx - 3, r.my - 1, 3, 3); }
+      if (L === 3) pillar(r.mx - 3, r.my - 1, 6, 2);
+      if (L === 4) { pillar(r.x + qx, r.y + qy, 6, 2); pillar(r.x + r.w - qx - 6, r.y + r.h - qy - 2, 6, 2); }
     }
     const spot = (pad, gap) => {
       for (let t = 0; t < 40; t++) {
@@ -86,10 +85,10 @@ function genFloor(floor) {
     };
     const put = (kind, n, pad, gap, o) => { for (let i = 0; i < n; i++) { const s = spot(pad, gap); if (s) r.props.push({ kind, x: s[0], y: s[1], room: r, ...o() }); } };
     if (r.type === 'fight') {
-      put('table', irnd(1, 3), 2.6, 46, () => ({ w: 30, h: 16, hp: 45 }));
-      put('jar', irnd(0, 2), 1.6, 30, () => ({ w: 13, h: 10, hp: 8 }));
+      put('table', irnd(2, 4), 2.6, 46, () => ({ w: 30, h: 16, hp: 45 }));
+      put('jar', irnd(1, 3), 1.6, 30, () => ({ w: 13, h: 10, hp: 8 }));
     }
-    if (r.type === 'boss') put('table', 2, 3, 60, () => ({ w: 30, h: 16, hp: 70 }));
+    if (r.type === 'boss') put('table', 4, 3, 60, () => ({ w: 30, h: 16, hp: 70 }));
     if (r.type !== 'boss') {
       // pots line the corners
       for (const [sx, sy] of shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]).slice(0, irnd(1, 4)))
@@ -110,7 +109,7 @@ function paintFloor(map, W, H, floor) {
   g.fillStyle = th.bg; g.fillRect(0, 0, cv.width, cv.height);
   for (let i = 0; i < W * H / 70; i++) g.drawImage(pick(SPR.cloud[floor]), Math.round(rnd(-40, cv.width)), Math.round(rnd(-20, cv.height)));
   if (th.palms) for (let i = 0; i < W * H / 220; i++) g.drawImage(SPR.palm, irnd(0, cv.width), irnd(0, cv.height));
-  if (floor === 2) for (let i = 0; i < W * H / 12; i++) { g.fillStyle = pick(['#ffffff', '#ffe27a', '#a3a2da']); g.fillRect(irnd(0, cv.width), irnd(0, cv.height), 1, 1); }
+  if (th.specks) for (let i = 0; i < W * H / 12; i++) { g.fillStyle = pick(th.specks); g.fillRect(irnd(0, cv.width), irnd(0, cv.height), 1, 1); }
   const sky = newCanvas(cv.width, cv.height); sky.getContext('2d').drawImage(cv, 0, 0); // bare sky hides rooms not found yet
   const m = (x, y) => map[y * W + x];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

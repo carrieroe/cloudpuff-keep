@@ -42,16 +42,20 @@ function drawBroomRider(hero, x, y, f, tilt, k = 1) {
 }
 function drawPlayer() {
   const p = G.p, s = SPR.hero[p.hero.id], flip = Math.cos(p.aim) < 0 ? -1 : 1, rolling = p.roll > 0;
-  shadow(p.x, p.y + 4, 8);
+  const t = rolling ? clamp(1 - p.roll / HOP, 0, 1) : 0, z = 60 * t * (1 - t); // height above the ground
+  shadow(p.x, p.y + 4, 8 - z * 0.2);
   if (G.state === 'dying' || G.state === 'dead') { const q = G.state === 'dead' ? 1.6 : 1.6 - G.dieT; spr(s.hurt, p.x, p.y + 6, 1 + q * 0.1, 1 - Math.min(0.35, q * 0.4)); return; }
   if (rolling) {
-    const t = 1 - p.roll / 0.42, z = Math.sin(t * Math.PI) * 12, f = p.rx < -0.01 ? -1 : 1;
-    if (p.hero.id === 'witch') drawBroomRider('witch', p.x, p.y - 2 - z, f, p.ry * 0.5 - 0.12);
-    else center(s.happy, p.x, p.y - 10 - z, f * t * TAU);
+    const f = Math.abs(p.rx) < 0.01 ? flip : Math.sign(p.rx), pull = 0.14 * Math.cos(t * TAU); // stretched at take-off and touch-down, round at the top
+    if (p.hero.id !== 'witch') {
+      cx.save(); cx.translate(snap(p.x), snap(p.y + 6 - s.happy.height / 2 - z)); cx.scale(1 - pull * 0.7, 1 + pull); cx.rotate(f * t * t * (3 - 2 * t) * TAU); // the spin eases in and out
+      cx.drawImage(s.happy, -s.happy.width / 2, -s.happy.height / 2); cx.restore();
+    } else if (t < 0.13 || t > 0.87) jelly(s.happy, p.x, p.y + 6 - z, pull, f); // hops on and off the broom
+    else drawBroomRider('witch', p.x, p.y - z, f, p.ry * 0.4 - 0.3 + t * 0.45);
     return;
   }
   if (p.blink && p.inv > 0 && G.hurtT <= 0 && Math.floor(G.t * 18) % 2) return;
-  const beat = p.moving ? -Math.sin(p.walk * Math.PI) : jig(G.t * 5.6), sq = beat * (p.moving ? 0.07 : 0.085) + wobble(p.landT, 0.24), up = Math.max(0, beat) * 1.4;
+  const beat = p.moving ? -Math.sin(p.walk * Math.PI) : jig(G.t * 5.6), sq = beat * (p.moving ? 0.07 : 0.085) + wobble(p.landT, 0.13), up = Math.max(0, beat) * 1.4;
   const behind = Math.sin(p.aim) < -0.5, w = p.guns[p.gi];
   const gun = () => {
     cx.save(); cx.translate(snap(p.x + flip * 6), snap(p.y + 1 - sq * 16 - up)); cx.rotate(p.aim); cx.scale(1, flip);
@@ -72,6 +76,7 @@ function drawFoe(e) {
   if (e.jump > 0) { z += Math.sin((1 - e.jump / e.jumpT) * Math.PI) * 52; sq = 0.1; }
   if (e.tell > 0) { sq = -0.13; rot *= 0.3; x += Math.sin(G.t * 60) * 0.8; }
   if (e.born < 0.5) k = 1 - Math.exp(-9 * e.born) * Math.cos(e.born * 20); // springs into being
+  if (e.elite) k *= 1.28;
   const feet = e.y + (e.boss ? 8 : 6) - z, mid = feet - (e.boss ? 30 : 13);
   shadow(e.x, e.y + 4, (e.boss ? 28 : e.r + 2) * (1 - z / 90));
   // little friends circling the body: the far half is drawn behind it, the near half in front
@@ -83,7 +88,8 @@ function drawFoe(e) {
   if (e.ghost) cx.globalAlpha = 0.86;
   spr(img, x, feet, flip * k * (1 - sq * 0.85), k * (1 + sq), rot); cx.globalAlpha = 1;
   orbit(true);
-  if (e.tell > 0 && !e.boss) text('!', x, e.y - 36 - z - Math.abs(Math.sin(G.t * 14)) * 4, { c: '#ffe27a', a: 1 });
+  if (e.elite) center(SPR.fx.crown, x + flip * k * s.top[0], feet - k * (1 + sq) * s.top[1] - 2, 0.08 * Math.sin(e.t * 3));
+  if (e.tell > 0 && !e.boss) text('!', x, e.y - (e.elite ? 54 : 36) - z - Math.abs(Math.sin(G.t * 14)) * 4, { c: '#ffe27a', a: 1 });
 }
 function drawProp(q) {
   const P = SPR.prop; let img;
@@ -111,6 +117,11 @@ function drawWorld() {
   const on = (x, y, m = 40) => x > vx - m && x < vx + VW + m && y > vy - m && y < vy + VH + m;
   if (L.lock) for (const [x, y] of L.lock.doors) cx.drawImage(SPR.prop.gateH, x * TS, y * TS);
   if (G.portal) center(SPR.prop.portal[Math.floor(G.t * 6) % 4], G.portal.x, G.portal.y);
+  for (const z of G.zones) {
+    const q = 1 - z.t / z.T; cx.fillStyle = 'rgba(255,47,109,.2)'; cx.beginPath(); cx.arc(z.x, z.y, z.r, 0, TAU); cx.fill();
+    cx.fillStyle = 'rgba(255,47,109,.38)'; cx.beginPath(); cx.arc(z.x, z.y, z.r * q, 0, TAU); cx.fill();
+    cx.strokeStyle = q > 0.7 && G.t * 24 % 2 < 1 ? '#ffffff' : '#ff2f6d'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(z.x, z.y, z.r, 0, TAU); cx.stroke();
+  }
   for (const s of G.spawns) { const k = Math.min(1, (0.8 - s.t) * 3); center(SPR.prop.spawn, s.x, s.y + 2, 0, k * (1 + Math.sin(G.t * 20) * 0.06)); }
   for (const e of G.foes) if (e.laser != null) { cx.strokeStyle = G.t * 20 % 2 < 1 ? 'rgba(255,47,109,.75)' : 'rgba(255,255,255,.8)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(e.x, e.y - 5); cx.lineTo(e.x + Math.cos(e.laser) * 400, e.y - 5 + Math.sin(e.laser) * 400); cx.stroke(); }
 
