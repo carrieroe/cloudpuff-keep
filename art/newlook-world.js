@@ -187,22 +187,22 @@ const drawTitlePage = function () {
   drawNewSky();
   const big = VW > 390 ? 4 : 3, k = VH < 360 ? 1 : 2;
   const ty = Math.max(4, Math.min(VH - 130 - k * 38 - big * 9, VH * 0.3)); // title a little above mid-screen, the hero floats between it and the cards
-  const bob = Math.sin(G.t * 2) * 2, h = HEROES[G.sel], hy = ty + big * 9 + k * 39 + 7 + bob;
+  const bob = Math.sin(G.t * 2) * 2, h = HEROES[G.sel], hy = ty + big * 9 + k * 39 + (k > 1 ? 7 : -1) + bob; // on short screens the hero sits close under the name, to leave Play some air
   drawBroomRider(h.id, VW / 2, hy, 1, -0.1 + Math.sin(G.t * 2) * 0.04, k);
   for (let i = 0; i < 4; i++) { const t = (G.t * 0.7 + i / 4) % 1; cx.globalAlpha = 1 - t; center(SPR.fx[i % 2 ? 'star' : 'heart'], VW / 2 - 30 * k - t * 50, hy + Math.sin(i * 3 + t * 5) * 8); } cx.globalAlpha = 1;
   text('Cloudpuff Keep', VW / 2, ty, { a: 1, k: big, c: '#ffffff', c2: '#ffe9a0', o: '#39407a' });
-  const cw = Math.min(84, (VW - 20) / 4 - 4), tot = (cw + 4) * 4 - 4, y = VH - 90;
+  const cw = Math.min(84, (VW - 20) / 4 - 4), tot = (cw + 4) * 4 - 4, ch = Math.max(54, ...HEROES.map(q => { const im = SPR.hero[q.id].f[0]; return Math.ceil(im.tall * cardK(im)) + 15; })), y = VH - 33 - ch; // boxes grow when the smallest whole-pixel hero is taller than usual
   HEROES.forEach((q, i) => {
     const x = (VW - tot) / 2 + i * (cw + 4), on = i === G.sel;
-    panel(x, y, cw, 54, on ? '#ffe9a0' : over(x, y, cw, 54) ? '#ffffff' : '#fff9e2', on ? '#d9485a' : INK);
+    panel(x, y, cw, ch, on ? '#ffe9a0' : over(x, y, cw, ch) ? '#ffffff' : '#fff9e2', on ? '#d9485a' : INK);
     const beat = jig(G.t * (on ? 8 : 5) + i * 1.3), H = SPR.hero[q.id];
-    jelly(on ? H.happy : (G.t + i) % 3 < 0.14 ? H.blink : H.f[0], x + cw / 2, y + 43, Math.min(beat, 0.15) * (on ? 0.1 : 0.05)); // mostly a downward squish, so hats and ears stay inside the box
-    text(q.name, x + cw / 2, y + 42, { a: 1, o: '#7460b0' });
-    btns.push({ x, y, w: cw, h: 54, f: () => { G.sel = i; Snd.play('pop'); } });
+    jelly(on ? H.happy : (G.t + i) % 3 < 0.14 ? H.blink : H.f[0], x + cw / 2, y + ch - 11, Math.min(beat, 0.15) * (on ? 0.1 : 0.05)); // mostly a downward squish, so hats and ears stay inside the box
+    text(q.name, x + cw / 2, y + ch - 12, { a: 1, o: '#7460b0' });
+    btns.push({ x, y, w: cw, h: ch, f: () => { G.sel = i; Snd.play('pop'); } });
   });
-  text(h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 32, { a: 1 });
+  text(h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 30, { a: 1 });
   // the one big button, between the broom and the heroes; it opens the mode pop-up
-  button('Play', VW / 2 - 66, VH - 121, 132, openModes, { h: 28, k: 2 });
+  const low = hy - bob + (k > 1 ? 8 : 12), ph = clamp(y - low - 6, 24, 30); button('Play', VW / 2 - 66, (low + y - ph) / 2, 132, openModes, { h: ph, k: 2 }); // midway between the two
   const hint = In.touch ? 'Left thumb moves, right thumb aims and fires' : 'WASD move   Mouse aim and fire   Space dodge   E use   Q hush bell   R reload';
   if (textWidth(hint) < VW - 8) text(hint, VW / 2, VH - 14, { a: 1 });
   if (G.best) text((G.best.won ? MODES[G.best.mode || 0].name + ' clear: ' + clock(G.best.t) : 'Best: floor ' + G.best.floor + ', ' + G.best.kills + ' foes'), 6, 9);
