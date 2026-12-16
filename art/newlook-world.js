@@ -89,15 +89,68 @@ drawWorld = function () {
   if (G.state === 'play' && G.near) drawPrompt(G.near);
   cx.restore();
 };
+// --- scoreboard: every run ends with a score, and the best fifty are kept on this device ---------------------------
+const SCORES = { key: 'cloudpuff-scores', boost: [1, 1.5, 2], list: [], mine: null };
+function loadScores() {
+  let a = []; try { a = JSON.parse(localStorage.getItem(SCORES.key)); } catch (e) { /* storage unavailable or unreadable */ }
+  SCORES.list = (Array.isArray(a) ? a : []).filter(q => q && Number.isFinite(q.score) && Number.isFinite(q.floor) && MODES[q.mode] && HEROES.some(h => h.name === q.hero)).slice(0, 50);
+}
+function scoreOf(r, floor, m, won) { // further is better, then foes, champions, rooms and candy; a win adds a bonus that grows with speed; harder modes multiply it all
+  const raw = floor * 500 + r.kills * 10 + r.champs * 50 + r.rooms * 40 + r.candy * 5 + (won ? 3000 + Math.max(0, 1800 - Math.round(r.t)) : 0); return Math.round(raw * SCORES.boost[m]);
+}
+function addScore(won) {
+  loadScores(); const me = SCORES.mine = { score: scoreOf(G.run, G.floor, G.diff, won), hero: G.p.hero.name, mode: G.diff, floor: G.floor + 1, won: !!won };
+  const i = SCORES.list.findIndex(q => q.score < me.score); SCORES.rank = i < 0 ? SCORES.list.length : i; SCORES.list.splice(SCORES.rank, 0, me); SCORES.list.length = Math.min(50, SCORES.list.length);
+  SCORES.at = G.t + (won ? 2.4 : 1.6); try { localStorage.setItem(SCORES.key, JSON.stringify(SCORES.list)); } catch (e) { /* storage unavailable */ }
+}
+// draw something at a whole multiple of the usual size, for phones where everything comes out small
+function zoomed(z, f) {
+  const was = [S, VW, VH, In.mx, In.my], from = btns.length; S *= z; VW /= z; VH /= z; In.mx /= z; In.my /= z; cx.setTransform(S, 0, 0, S, 0, 0); f();
+  [S, VW, VH, In.mx, In.my] = was; cx.setTransform(S, 0, 0, S, 0, 0); for (const b of btns.slice(from)) { b.x *= z; b.y *= z; b.w *= z; b.h *= z; }
+}
+const tallZoom = () => VH > VW * 1.2 ? Math.max(1, Math.floor(VW / 310)) : 1;
+// tall screens: hero and score on top, then big rows
+function drawEndTall(won) {
+  const s = SPR.hero[G.p.hero.id], r = G.run, me = SCORES.mine, w = Math.min(VW - 12, 344), x = (VW - w) / 2, y = Math.max(4, (VH - 392) / 2), py = y + 50, o = '#7460b0', age = Math.max(0, G.t - SCORES.at), top = SCORES.rank === 0;
+  text(won ? 'You did it!' : 'Nap time...', VW / 2, y, { a: 1, k: 3, c2: won ? '#ffe27a' : '#c9c8f2' }); text(won ? 'Algo finally got his nap. Shh, tiptoe out.' : 'The clouds caught you. Try again after a snack.', VW / 2, y + 33, { a: 1 });
+  panel(x, py, w, 276); const hx = x + 58, tx = x + 106 + (w - 106) / 2, q = jig(G.t * (won ? 8 : 3)) * (won ? 0.08 : 0.04), im = won ? s.happy : s.blink, k = Math.max(1, Math.round(74 * S / im.tall)) / S; shadow(hx, py + 84, 20);
+  cx.save(); cx.translate(snap(hx), snap(py + 87)); cx.scale(k * (1 - q), k * (1 + q)); cx.drawImage(im, -im.width / 2, -im.height); cx.restore();
+  text(top ? 'New best!' : 'Your score', tx, py + 18, { a: 1, k: 2, o, c: top ? '#ffe27a' : '#ffffff' }); text(Math.round(me.score * Math.min(1, age / 0.9)), tx, py + 44, { a: 1, k: 3, o });
+  for (let i = 0; i < 6; i++) {
+    const n = i === 5 && SCORES.rank > 5 ? SCORES.rank : i, e = SCORES.list[n] || (n === SCORES.rank ? me : null), ry = py + 96 + i * 29, mine = n === SCORES.rank, c = { k: 2, o: mine ? '#b0568c' : e ? o : '#c8bce8' };
+    if (mine) { cx.fillStyle = mix('#ffe6a4', '#ffd0dc', 0.5 + 0.5 * Math.sin(G.t * 4)); cx.fillRect(snap(x + 6), snap(ry), snap(w - 12), 28); }
+    text(n < 50 ? n + 1 : '50+', x + 38, ry + 5, { ...c, a: 2 }); if (!e) { text('...', x + 50, ry + 5, c); continue; }
+    text(e.hero, x + 48, ry + 5, c); text(e.score, x + w - 12, ry + 5, { ...c, a: 2 });
+    text(MODES[e.mode].name, x + w - 136, ry + 3, { o: deepOf(SOFT[MODES[e.mode].color]) }); text(e.won ? 'Won' : 'Floor ' + e.floor, x + w - 136, ry + 14, { o: c.o });
+  }
+  text(mode().name + '  Floor ' + (G.floor + 1) + '  ' + r.kills + ' popped  ' + r.candy + ' candies  ' + clock(r.t), VW / 2, py + 283, { a: 1, c: '#8fe6ff' });
+  const bw = Math.min(150, (w - 10) / 2); button('Again', VW / 2 - bw - 4, py + 302, bw, startRun, { h: 36, k: 2 }); button('Title', VW / 2 + 4, py + 302, bw, () => { G.state = 'title'; }, { fill: '#5a64a8', h: 36, k: 2 });
+}
 const newDrawEnd = function (won) {
-  veil(won ? 'rgba(60,70,150,.55)' : 'rgba(44,42,90,.7)');
-  const y = VH / 2 - 92, s = SPR.hero[G.p.hero.id], r = G.run;
-  text(won ? 'You did it!' : 'Nap time...', VW / 2, y, { a: 1, k: 3, c2: won ? '#ffe27a' : '#c9c8f2' });
-  text(won ? 'Algo finally got his nap. Shh, tiptoe out.' : 'The clouds caught you. Try again after a snack.', VW / 2, y + 36, { a: 1 });
-  cx.save(); cx.translate(snap(VW / 2), y + 116); { const q = jig(G.t * (won ? 8 : 3)) * (won ? 0.1 : 0.05); const k = Math.floor(84 * S / s.h) / S; cx.scale(k * (1 - q), k * (1 + q)); } const im = won ? s.happy : s.blink; cx.drawImage(im, -im.width / 2, -im.height); cx.restore();
-  text(mode().name + '   Floor ' + (G.floor + 1) + '   ' + r.kills + ' foes popped   ' + r.candy + ' candies   ' + clock(r.t), VW / 2, y + 124, { a: 1, c: '#8fe6ff' });
-  if (G.isBest) text('New best run!', VW / 2, y + 138, { a: 1, c: '#ffe27a' });
-  button('Again', VW / 2 - 88, y + 154, 84, startRun); button('Title', VW / 2 + 4, y + 154, 84, () => { G.state = 'title'; }, { fill: '#5a64a8' });
+  veil(won ? 'rgba(60,70,150,.55)' : 'rgba(44,42,90,.7)'); if (!SCORES.mine) addScore(won);
+  if (VH > VW * 1.2 && VH / tallZoom() > 400) return zoomed(tallZoom(), () => drawEndTall(won));
+  zoomed(tallZoom(), () => {
+    const y = Math.max(1, VH / 2 - 112), s = SPR.hero[G.p.hero.id], r = G.run, me = SCORES.mine, w = Math.min(VW - 12, 344), x = (VW - w) / 2, py = y + 49, lw = 98, o = '#7460b0', age = Math.max(0, G.t - SCORES.at);
+    text(won ? 'You did it!' : 'Nap time...', VW / 2, y, { a: 1, k: 3, c2: won ? '#ffe27a' : '#c9c8f2' });
+    text(won ? 'Algo finally got his nap. Shh, tiptoe out.' : 'The clouds caught you. Try again after a snack.', VW / 2, y + 33, { a: 1 });
+    panel(x, py, w, 122);
+    // left: the hero and this run's score, counting up
+    const lx = x + lw / 2 + 2, q = jig(G.t * (won ? 8 : 3)) * (won ? 0.08 : 0.04), im = won ? s.happy : s.blink, k = Math.max(1, Math.floor(66 * S / im.tall)) / S; shadow(lx, py + 76, 18);
+    cx.save(); cx.translate(snap(lx), snap(py + 79)); cx.scale(k * (1 - q), k * (1 + q)); cx.drawImage(im, -im.width / 2, -im.height); cx.restore();
+    text(SCORES.rank === 0 ? 'New best!' : 'Your score', lx, py + 84, { a: 1, o, c: SCORES.rank === 0 ? '#ffe27a' : '#ffffff' }); text(Math.round(me.score * Math.min(1, age / 0.9)), lx, py + 97, { a: 1, k: 2, o });
+    // right: the best runs so far; a run further down takes the last line with its own place
+    const rx = x + lw + 6, rw = w - lw - 14; text('Scoreboard', rx + rw / 2, py + 6, { a: 1, o });
+    for (let i = 0; i < 6; i++) {
+      const n = i === 5 && SCORES.rank > 5 ? SCORES.rank : i, e = SCORES.list[n] || (n === SCORES.rank ? me : null), ry = py + 20 + i * 16, mine = n === SCORES.rank;
+      if (mine) { const b = 0.5 + 0.5 * Math.sin(G.t * 4); cx.fillStyle = mix('#ffe6a4', '#ffd0dc', b); cx.fillRect(snap(rx), snap(ry), snap(rw), 15); }
+      const c = { o: mine ? '#b0568c' : e ? o : '#c8bce8' }; text(n < 50 ? n + 1 : '50+', rx + 14, ry + 3, { ...c, a: 2 });
+      if (!e) { text('...', rx + 22, ry + 3, c); continue; }
+      text(e.hero, rx + 21, ry + 3, c); if (rw > 200) { text(MODES[e.mode].name, rx + 64, ry + 3, { o: deepOf(SOFT[MODES[e.mode].color]) }); text(e.won ? 'Won' : 'F' + e.floor, rx + rw - 62, ry + 3, c); }
+      text(e.score, rx + rw - 4, ry + 3, { ...c, a: 2 });
+    }
+    text(mode().name + '  Floor ' + (G.floor + 1) + '  ' + r.kills + ' popped  ' + r.candy + ' candies  ' + clock(r.t), VW / 2, py + 127, { a: 1, c: '#8fe6ff' });
+    button('Again', VW / 2 - 88, py + 143, 84, startRun); button('Title', VW / 2 + 4, py + 143, 84, () => { G.state = 'title'; }, { fill: '#5a64a8' });
+  });
 };
 
 // the title screen and the pointer, with the new sky and sparkles
@@ -153,11 +206,7 @@ function drawModesTall() {
 }
 function drawModes() {
   veil('rgba(52,40,110,.5)'); btns = [];
-  if (VH > VW * 1.2 && VH > 320) {
-    const z = Math.max(1, Math.floor(VW / 310)), was = [S, VW, VH, In.mx, In.my]; // small phones: draw the pop-up at double size so it fills the width
-    S *= z; VW /= z; VH /= z; In.mx /= z; In.my /= z; cx.setTransform(S, 0, 0, S, 0, 0); drawModesTall();
-    [S, VW, VH, In.mx, In.my] = was; cx.setTransform(S, 0, 0, S, 0, 0); for (const b of btns) { b.x *= z; b.y *= z; b.w *= z; b.h *= z; } return;
-  }
+  if (VH > VW * 1.2 && VH > 320) return zoomed(tallZoom(), drawModesTall); // small phones get it at double size
   const w = Math.min(VW - 12, 316), h = 138, x = (VW - w) / 2, y = (VH - h) / 2 + Math.max(0, 0.12 - (G.t - G.modeT)) * 60, n = MODES.length, cw = (w - 20 - (n - 1) * 6) / n, cy = y + 48;
   panel(x, y, w, h); const moved = In.mx !== modeMx || In.my !== modeMy; modeMx = In.mx; modeMy = In.my; // the mouse only takes over from the keys when it moves
   MODES.forEach((m, i) => { const bx = x + 10 + i * (cw + 6); if (moved && over(bx, cy, cw, 62)) modeAt = i; });
@@ -208,4 +257,4 @@ buildUpper = function () {
   drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = newDrawHud; // ui.js has loaded by now
   for (const id of NEW_FOES) SPR.foe[id] = lazyPoses(id); for (const id of NEW_BOSSES) SPR.boss[id] = lazyPoses(id);
 };
-saveBest = () => {}; // the test copy never touches the real game's best run
+saveBest = won => addScore(won); // the test copy keeps its own scoreboard and never touches the real game's best run
