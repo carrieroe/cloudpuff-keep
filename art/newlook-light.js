@@ -14,7 +14,7 @@ const MOODS = [
   { amb: '#989cd4', night: 1, sun: [0.42, 0.3, 0.34], lamp: '#f4ecd8', sky: ['#201e50', '#34326c', '#50488c', '#7c68ac'], air: ['#b8d4ff', -70, 300, 'rain'], clouds: 0.1, storm: 1 },
 ];
 // colour and reach of things that give off light
-const SHOT_GLOW = { bolt: ['#9ce8ff', 40], star: ['#ffe88c', 34], rainbow: ['#ffc4f4', 22], heart: ['#ffb0cc', 34], bubble: ['#b4ecff', 24], bee: ['#ffe08c', 20] }, FOE_GLOW = { marsh: ['#ffcc80', 46, -26], comet: ['#a8e4ff', 40, -10], boo: ['#e0d0ff', 30, -12], wizpuff: ['#ffe89c', 28, -16] };
+const SHOT_REACH = { bolt: 34, star: 30, heart: 30 }, FOE_GLOW = { marsh: ['#ffcc80', 46, -26], comet: ['#a8e4ff', 40, -10], boo: ['#e0d0ff', 30, -12], wizpuff: ['#ffe89c', 28, -16] };
 const MOTE_GLOW = { spark: '#ffb84a', ember: '#ff9a4a', volt: '#8ce8ff', twinkle: '#ffe27a', star: '#ffe27a' };
 const LIT = { on: false, list: [], t: 0, dust: [], made: {} };
 
@@ -42,8 +42,8 @@ function beginLight(L) {
   const g = 170; for (let y = Math.floor(G.vy / g) - 1; y <= (G.vy + VH) / g + 1; y++) for (let x = Math.floor(G.vx / g) - 1; x <= (G.vx + VW) / g + 1; x++) addLight((x + hash(x, y, 31)) * g, (y + hash(x, y, 32)) * g, 80 + hash(x, y, 33) * 50, M.lamp, N ? 0.2 : 0.26, 0);
   if (N) addLight(p.x, p.y - 8, 120, M.lamp, 0.34 * (G.state === 'dying' || G.state === 'dead' ? 0.5 : 1), 0); // a faint glow to see by after dark
   const d = N ? 1 : 0.5; // by day, small lights barely show
-  if (p.kick > 0.4) { const [c] = SHOT_GLOW[p.guns[p.gi].g.b] || ['#ffe0a0']; addLight(p.x + Math.cos(p.aim) * 20, p.y - 10 + Math.sin(p.aim) * 20, 40, c, Math.min(1, p.kick / 3) * d, 0.16); } // each shot flashes
-  let n = 0; for (const b of G.pb) { if (n++ > 22) break; const [c, r] = SHOT_GLOW[b.g.b] || ['#ffe8b0', 20]; addLight(b.x, b.y, r, c, 0.5 * d, 0.2); }
+  if (p.kick > 0.4) { const c = hueOf(SPR.bullet[p.guns[p.gi].g.b]); addLight(p.x + Math.cos(p.aim) * 20, p.y - 10 + Math.sin(p.aim) * 20, 40, c, Math.min(1, p.kick / 3) * d, 0.16); } // each shot flashes
+  let n = 0; for (const b of G.pb) { if (n++ > 22) break; const pop = Math.exp(-b.t * 8); addLight(b.x, b.y, SHOT_REACH[b.g.b] || 18, hueOf(b.img), (0.3 + 0.4 * pop) * d, 0.12 + 0.12 * pop); }
   for (const e of G.foes) { const f = FOE_GLOW[e.id]; if (f) addLight(e.x, e.y + f[2], f[1], f[0], (0.5 + 0.08 * Math.sin(e.t * 7 + e.wa)) * d, 0.1); else if (e.boss && N) addLight(e.x, e.y - 24, 90, M.lamp, 0.25, 0); }
   for (const s of G.spawns) addLight(s.x, s.y, 34, '#ffd0f0', 0.6 * d, 0.16);
   if (G.portal) addLight(G.portal.x, G.portal.y, 78, ['#ffd0e8', '#ffecb0', '#c8f4d8', '#c4dcff'][Math.floor(G.t * 2) % 4], 0.7, 0.2);
@@ -84,10 +84,23 @@ function applyLight(L) {
   }
   g.globalAlpha = 1; cx.globalCompositeOperation = 'multiply'; cx.drawImage(LIT.map, ox * c, oy * c, w * c, h * c); cx.globalCompositeOperation = 'source-over';
 }
+// the colour an orb or shot really is, read once from its own picture (the more vivid a pixel, the more it counts)
+const _hue = new WeakMap();
+function hueOf(img) {
+  let c = _hue.get(img); if (c) return c; const t = newCanvas(img.width, img.height), g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let r = 0, v = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]); if (d[i + 3] < 200 || hi < 150) continue; const w = ((hi - lo) / hi) ** 2 + 0.002; r += d[i] * w; v += d[i + 1] * w; b += d[i + 2] * w; n += w; }
+  c = n ? '#' + [r, v, b].map(q => Math.round(q / n).toString(16).padStart(2, '0')).join('') : '#ffe8b0'; _hue.set(img, c); return c;
+}
+// a small aura under each orb in its own colour: it flares as the orb is let go, then settles to a faint, gently breathing rim
+function drawAuras() {
+  const c = cell(); let n = 0;
+  for (const b of G.eb) { if (b.x < G.vx - 20 || b.x > G.vx + VW + 20 || b.y < G.vy - 20 || b.y > G.vy + VH + 20) continue; if (n++ > 120) break; const pop = Math.exp(-b.t * 5), k = Math.max(3, Math.round((b.r + 6 + pop * 8) / c)); cx.globalAlpha = 0.26 + pop * 0.4 + 0.06 * Math.sin(b.t * 6 + b.a * 3); cx.drawImage(glowSprite(hueOf(b.img), k), (Math.round(b.x / c) - k) * c, (Math.round(b.y / c) - k) * c, k * 2 * c, k * 2 * c); }
+  cx.globalAlpha = 1;
+}
 function applyGlow(L) { // what shines also tints the air around it
   const c = cell(); cx.globalCompositeOperation = 'lighter'; const put = (x, y, r, color, a) => { const k = Math.round(r / c), q = glowSprite(color, k); cx.globalAlpha = a; cx.drawImage(q, (Math.round(x / c) - k) * c, (Math.round(y / c) - k) * c, q.width * c, q.height * c); };
   for (const l of LIT.list) if (l.glow) put(l.x, l.y, l.r * 0.62, l.color, l.glow * l.power);
-  let n = 0; for (const b of G.eb) { if (n++ > 70) break; put(b.x, b.y, 11, '#ff6c9c', 0.3); } n = 0; for (const f of G.fx) if (f.mote && MOTE_GLOW[f.kind] && !f.air) { if (n++ > 30) break; put(f.x, f.y, 10, MOTE_GLOW[f.kind], 0.26 * (1 - f.t / f.life)); }
+  let n = 0; for (const f of G.fx) if (f.mote && MOTE_GLOW[f.kind] && !f.air) { if (n++ > 30) break; put(f.x, f.y, 10, MOTE_GLOW[f.kind], 0.26 * (1 - f.t / f.life)); }
   cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
 }
 

@@ -85,6 +85,7 @@ drawWorld = function () {
   if (L.look === undefined) for (const h of L.halls) { const a = Math.min(h.a.fade, h.b.fade); if (h.a.cy === h.b.cy) cover(h.x, h.y - 1, h.w, h.h + 2, a); else cover(h.x - 1, h.y, h.w + 2, h.h, a); }
   if (L.look === undefined) for (const r of L.rooms) cover(r.x - 1, r.y - 1, r.w + 2, r.h + 2, r.fade);
 
+  drawAuras();
   for (const b of G.pb) if (on(b.x, b.y, 12)) center(b.img, b.x, b.y, b.rot);
   for (const b of G.eb) if (on(b.x, b.y, 14)) center(b.img, b.x, b.y);
   applyGlow(L);
