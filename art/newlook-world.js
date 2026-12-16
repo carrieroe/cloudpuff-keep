@@ -4,7 +4,7 @@
 // --- drawing functions that must scale the new art --------------------------------------------------------
 const cardK = img => Math.max(1, Math.floor(43 * S / img.tall)) / S; // hero cards on the title screen: whole pixels, and always inside the box
 const kOf = img => !img.art ? 1 : G.state === 'title' && img.tall ? cardK(img) : artK();
-spr = function (img, x, y, sx = 1, sy = 1, rot = 0) { const k = kOf(img); if (img.tall && G.state === 'title') { sx /= sy > 1 ? sy : 1; sy = Math.min(sy, 1); } cx.save(); cx.translate(snap(x), snap(y)); if (rot) cx.rotate(rot); cx.scale(sx * k, sy * k); cx.drawImage(img, -img.width / 2, -img.height); cx.restore(); };
+spr = function (img, x, y, sx = 1, sy = 1, rot = 0) { if (LIT.on && LIT.cast && img.width) castShadow(img, x, y, sx); const k = kOf(img); if (img.tall && G.state === 'title') { sx /= sy > 1 ? sy : 1; sy = Math.min(sy, 1); } cx.save(); cx.translate(snap(x), snap(y)); if (rot) cx.rotate(rot); cx.scale(sx * k, sy * k); cx.drawImage(img, -img.width / 2, -img.height); cx.restore(); };
 center = function (img, x, y, rot = 0, k = 1) {
   const a = img.art ? artK() : 1; if (!rot && k === 1) { cx.drawImage(img, snap(x - img.width * a / 2), snap(y - img.height * a / 2), img.width * a, img.height * a); return; }
   cx.save(); cx.translate(snap(x), snap(y)); cx.rotate(rot); cx.scale(k * a, k * a); cx.drawImage(img, -img.width / 2, -img.height / 2); cx.restore();

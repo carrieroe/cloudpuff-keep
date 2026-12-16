@@ -94,6 +94,11 @@ function decorOf(n) {
   return _decor[n] = { stones: [10, 11, 12].map(r => stone5(r, ...s.stones)), tuft: tuft5(...s.tuft), dabs: s.dabs.map(d => dab5(...d)), wall: s.wall, start: s.start, gateC: gate, sky: b.done() };
 }
 
+// darken whatever is already painted, once, however many of the shadow's blobs overlap there
+function sunShade(b, list, a) {
+  const w = b.w, done = new Uint8Array(w * b.h), seen = new Map(), dark = c => { let v = seen.get(c); if (v === undefined) { const q = (s, t) => Math.round((c >> s & 255) * (1 - a) + t * a); seen.set(c, v = (255 << 24 | q(16, 104) << 16 | q(8, 36) << 8 | q(0, 48)) >>> 0); } return v; };
+  for (const [cx, cy, r] of list) for (let y = Math.max(0, Math.ceil(cy - r * 0.8)), ry = r * 0.8; y <= cy + ry && y < b.h; y++) { const h = r * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)), x1 = Math.min(w, Math.round(cx + h)); for (let x = Math.max(0, Math.round(cx - h)); x < x1; x++) { const i = y * w + x; if (!done[i] && b.d[i]) { done[i] = 1; b.d[i] = dark(b.d[i]); } } }
+}
 // --- painting one room or hallway, plus the wall around it ------------------------------------------------------
 function paintPlace(L, o, isRoom) {
   const Q = decorOf(L.look), th = LOOKS[L.look], G5 = th.g, D = 1 / artK(), P = 3, x0 = o.x - P, y0 = o.y - P - 1, b = new Buf(Math.ceil((o.w + P * 2) * TS * D), Math.ceil((o.h + P * 2 + 1) * TS * D));
@@ -120,15 +125,16 @@ function paintPlace(L, o, isRoom) {
   if (isRoom) { const cx = (o.mx + 0.5) * TS, cy = (o.my + 0.5) * TS; for (let i = 1; i < o.doors.length; i += 3) { const [dx, dy, v] = o.doors[i]; v ? lane(cx, cy, cx, (dy + 0.5) * TS) : lane(cx, cy, (dx + 0.5) * TS, cy); } }
   else if (o.w > o.h) lane(o.x * TS, (o.y + 1.5) * TS, (o.x + o.w) * TS, (o.y + 1.5) * TS); else lane((o.x + 1.5) * TS, o.y * TS, (o.x + 1.5) * TS, (o.y + o.h) * TS);
   // walls: a big soft bank round the edge, smaller clumps in the middle
-  const back = [], front = [], inner = [], shade = [], f = (x, y) => m(x, y) === 1;
+  const back = [], front = [], inner = [], shade = [], cast = [], f = (x, y) => m(x, y) === 1;
   for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
     if (m(x, y) !== 2) continue; const r = (10 + hash(x, y, 8) * 6.5) * D, ox = (hash(x, y, 9) - 0.5) * 7, oy = (hash(x, y, 10) - 0.5) * 7, X = px((x + 0.5) * TS + ox), Y = py((y + 0.5) * TS + oy);
-    if (isRoom && own(x, y)) { inner.push([X, Y - 1, r * 0.9]); if (f(x, y + 1)) shade.push([X, Y + 8, r * 0.9]); continue; }
-    const top = y < o.y, bot = y >= o.y + o.h, sx = x < o.x ? -1 : x >= o.x + o.w ? 1 : 0, sy = top ? -1 : bot ? 1 : 0; front.push([X + sx * 1.5 * D, Y + (top ? -3 : bot ? -2.5 : 0) * D, Math.max(r, 12.5 * D)]); if (top) shade.push([X, Y + 7 * D, r]);
+    if (isRoom && own(x, y)) { inner.push([X, Y - 1, r * 0.9]); const q = MOODS[L.look].sun; for (const t of [10, 20, 30]) cast.push([X + q[0] * t * D, Y + (4 + q[1] * t) * D, r * 0.92]); continue; }
+    const top = y < o.y, bot = y >= o.y + o.h, sx = x < o.x ? -1 : x >= o.x + o.w ? 1 : 0, sy = top ? -1 : bot ? 1 : 0; front.push([X + sx * 1.5 * D, Y + (top ? -3 : bot ? -2.5 : 0) * D, Math.max(r, 12.5 * D)]); if (top) shade.push([X - 5 * D, Y + 8 * D, r]); if (sx > 0) cast.push([X + MOODS[L.look].sun[0] * 26 * D, Y + 6 * D, r]); // the sun stands high on the right, so the top and right walls shade the floor
+   
     back.push([X + sx * 15 * D, Y + sy * 15 * D, r * (1 + hash(x, y, 11) * 0.3)]);
   }
   const dabs = (list, [a, c], flower) => { for (const [x, y, r] of list) for (let i = 0; i < 5; i++) { const t = hash(Math.round(x), Math.round(y), i) * TAU, X = Math.round(x + Math.cos(t) * r * 0.55), Y = Math.round(y - 3 + Math.sin(t) * r * 0.45), k = u32(i % 2 ? a : c); b.rect(X, Y, 3, 1, k); b.put(X - 1, Y + 1, k); b.put(X + 3, Y + 1, k); if (flower && i === 4 && hash(Math.round(x), 4, 4) < 0.3) b.stamp(Q.dabs[1], X, Y); } };
-  puffs(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); puffs(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); puffs(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
+  puffs(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); sunShade(b, cast, MOODS[L.look].sun[2]); puffs(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); puffs(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
   // things growing along the back wall
   o.glows = [];
   if (isRoom) {

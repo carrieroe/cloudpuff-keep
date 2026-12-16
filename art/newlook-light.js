@@ -1,19 +1,19 @@
 'use strict';
-// Atmosphere for the new look: a deep sky under every floor, light that follows the hero and everything that glows, shadows
-// that lean away from it, and dust that stirs and catches the light. Looks only, no game rules.
+// Atmosphere for the new look: a deep sky under every floor, one sun or moon per floor with shadows that all fall the same
+// way, lamps and shots that glow, and dust that stirs and catches the light. Looks only, no game rules.
 // All of it stays on a chunky pixel grid: light falls in stepped rings with a checkered edge, never a smooth blur.
 
-// amb: how dim the place is away from any light. sky: top to bottom. air: what floats about, as [colour, drift x, drift y, shape]
+// amb: the light everywhere, before sun patches and lamps. sun: how far a shadow reaches sideways and down for each step of height, and how dark it is. sky: top to bottom. air: what floats about, as [colour, drift x, drift y, shape]
 const MOODS = [
-  { amb: '#bcb8e8', lamp: '#ffeec4', sky: ['#6672d8', '#868cec', '#b4a8f6', '#efc8ee'], air: ['#fffbd4', 5, -4, 'dot'], clouds: 0.1 },
-  { amb: '#d0bcd4', lamp: '#fff0cc', sky: ['#2890c8', '#38a8d8', '#50bce0', '#84d8e8'], air: ['#ffffff', 14, -3, 'dot'], clouds: 0.16 },
-  { amb: '#8480cc', lamp: '#ffe0a4', sky: ['#1c2054', '#2c3078', '#484c9c', '#7c68b8'], air: ['#fff0a8', 2, -6, 'star'], clouds: 0 },
-  { amb: '#b8bee8', lamp: '#fff2dc', sky: ['#64aeec', '#90ccf8', '#bce4fc', '#fce4f2'], air: ['#ffffff', -10, 22, 'flake'], clouds: 0.1 },
-  { amb: '#cca4b4', lamp: '#ffe6b0', sky: ['#d07090', '#f09888', '#ffbc90', '#ffe0ac'], air: ['#ffb060', -16, 14, 'leaf'], clouds: 0.1 },
-  { amb: '#8488c8', lamp: '#f4ecd8', sky: ['#201e50', '#34326c', '#50488c', '#7c68ac'], air: ['#b8d4ff', -70, 300, 'rain'], clouds: 0.1, storm: 1 },
+  { amb: '#d8d8f4', sun: [-0.58, 0.34, 0.32], lamp: '#ffeec4', sky: ['#6672d8', '#868cec', '#b4a8f6', '#efc8ee'], air: ['#fffbd4', 5, -4, 'dot'], clouds: 0.1 },
+  { amb: '#e4dce8', sun: [-0.5, 0.32, 0.3], lamp: '#fff0cc', sky: ['#2890c8', '#38a8d8', '#50bce0', '#84d8e8'], air: ['#ffffff', 14, -3, 'dot'], clouds: 0.16 },
+  { amb: '#8c8ad0', night: 1, sun: [-0.64, 0.36, 0.42], lamp: '#ffe0a4', sky: ['#1c2054', '#2c3078', '#484c9c', '#7c68b8'], air: ['#fff0a8', 2, -6, 'star'], clouds: 0 },
+  { amb: '#dadcf4', sun: [-0.6, 0.34, 0.28], lamp: '#fff2dc', sky: ['#64aeec', '#90ccf8', '#bce4fc', '#fce4f2'], air: ['#ffffff', -10, 22, 'flake'], clouds: 0.1 },
+  { amb: '#e4c8cc', sun: [-0.95, 0.36, 0.32], lamp: '#ffe6b0', sky: ['#d07090', '#f09888', '#ffbc90', '#ffe0ac'], air: ['#ffb060', -16, 14, 'leaf'], clouds: 0.1 },
+  { amb: '#989cd4', night: 1, sun: [-0.42, 0.3, 0.34], lamp: '#f4ecd8', sky: ['#201e50', '#34326c', '#50488c', '#7c68ac'], air: ['#b8d4ff', -70, 300, 'rain'], clouds: 0.1, storm: 1 },
 ];
 // colour and reach of things that give off light
-const SHOT_GLOW = { bolt: ['#9ce8ff', 40], star: ['#ffe88c', 34], rainbow: ['#ffc4f4', 22], heart: ['#ffb0cc', 34], bubble: ['#b4ecff', 24], bee: ['#ffe08c', 20] }, FOE_GLOW = { marsh: ['#ffcc80', 46, -26], comet: ['#a8e4ff', 46, -10], boo: ['#e0d0ff', 34, -12], wizpuff: ['#ffe89c', 34, -16], chick: ['#ffc070', 28, -18], flurry: ['#c8f0ff', 26, -12] };
+const SHOT_GLOW = { bolt: ['#9ce8ff', 40], star: ['#ffe88c', 34], rainbow: ['#ffc4f4', 22], heart: ['#ffb0cc', 34], bubble: ['#b4ecff', 24], bee: ['#ffe08c', 20] }, FOE_GLOW = { marsh: ['#ffcc80', 46, -26], comet: ['#a8e4ff', 40, -10], boo: ['#e0d0ff', 30, -12], wizpuff: ['#ffe89c', 28, -16] };
 const MOTE_GLOW = { spark: '#ffb84a', ember: '#ff9a4a', volt: '#8ce8ff', twinkle: '#ffe27a', star: '#ffe27a' };
 const LIT = { on: false, list: [], t: 0, dust: [], made: {} };
 
@@ -31,59 +31,55 @@ function glowSprite(color, r) {
 }
 const cell = () => 2 * artK();
 const addLight = (x, y, r, color, power = 1, glow = 0.16) => { if (power > 0.02 && x + r > G.vx && x - r < G.vx + VW && y + r > G.vy && y - r < G.vy + VH) LIT.list.push({ x, y, r, color, power, glow }); };
-const brightAt = (x, y) => { let b = 0; for (const l of LIT.list) { const d = Math.hypot(x - l.x, (y - l.y) * 1.15) / l.r; if (d < 1) b += (1 - d) * l.power; } return Math.min(1, b); };
+const brightAt = (x, y) => { let b = 0; for (const l of LIT.list) { const d = Math.hypot(x - l.x, (y - l.y) * 1.15) / l.r; if (d < 1) b += (1 - d) * l.power; } return Math.min(1, b + (MOODS[G.L.look].night ? 0 : 0.2)); };
 
 // --- gather every light in view ---------------------------------------------------------------------------------
+// The main light is the sun or moon of the floor: it never moves, so neither do the shadows. Lamps, shots and glowing things add to it.
 function beginLight(L) {
-  const p = G.p, dt = clamp(G.t - LIT.t, 0, 0.05), M = MOODS[L.look], list = LIT.list = []; LIT.t = G.t; LIT.dt = dt; LIT.on = true;
-  // the hero's lantern trails a little behind, so the light swings as they run, stop and turn
-  if (!(Math.hypot(p.x - LIT.x, p.y - LIT.y) < 90)) { LIT.x = p.x; LIT.y = p.y; } const ease = 1 - Math.pow(0.0006, dt); LIT.x += (p.x - LIT.x) * ease; LIT.y += (p.y - LIT.y) * ease;
-  const flick = 1 + Math.sin(G.t * 9) * 0.02 + Math.sin(G.t * 23) * 0.015, gone = G.state === 'dying' || G.state === 'dead' ? 0.55 : 1;
-  LIT.hero = { x: LIT.x, y: LIT.y - 6, r: 165, color: M.lamp, power: 0.62 * flick * gone, glow: 0.035, hero: true }; list.push(LIT.hero);
-  if (p.kick > 0.4) { const [c] = SHOT_GLOW[p.guns[p.gi].g.b] || ['#ffe0a0']; addLight(p.x + Math.cos(p.aim) * 20, p.y - 10 + Math.sin(p.aim) * 20, 46, c, Math.min(1, p.kick / 3), 0.22); } // each shot flashes
-  let n = 0; for (const b of G.pb) { if (n++ > 22) break; const [c, r] = SHOT_GLOW[b.g.b] || ['#ffe8b0', 20]; addLight(b.x, b.y, r, c, 0.6, 0.2); }
-  for (const e of G.foes) { const g = FOE_GLOW[e.id]; if (e.boss) addLight(e.x, e.y - 24, 92, M.lamp, 0.7, 0.04); else if (g) addLight(e.x, e.y + g[2], g[1], g[0], 0.6 + 0.12 * Math.sin(e.t * 7 + e.wa), 0.14); else addLight(e.x, e.y - 10, 26, '#ffffff', 0.35, 0); if (e.flash > 0) addLight(e.x, e.y - 12, 40, '#ffffff', 0.5, 0.1); }
-  for (const s of G.spawns) addLight(s.x, s.y, 38, '#ffd0f0', 0.8, 0.2);
-  if (G.portal) addLight(G.portal.x, G.portal.y, 78, ['#ffd0e8', '#ffecb0', '#c8f4d8', '#c4dcff'][Math.floor(G.t * 2) % 4], 0.9, 0.24);
-  for (const it of G.items) if (!it.room || it.room.seen) addLight(it.x, it.y - 6, it.ped ? 34 : 18, it.id === 'candy' ? '#ffc8dc' : '#fff0b8', it.ped ? 0.7 : 0.45, 0.12);
-  for (const r of L.rooms) if (r.seen) { const a = 1 - r.fade; for (const q of r.props) if (q.kind === 'keeper') addLight(q.x, q.y - 14, 92, '#ffdca0', 0.8 * a, 0.12); else if (q.kind === 'chest' && !q.open) addLight(q.x, q.y - 4, 34, '#fff0b0', (0.5 + 0.12 * Math.sin(G.t * 3)) * a, 0.12); if (r.glows) for (const [x, y, rad, c, i] of r.glows) addLight(x, y, rad, c, (0.82 + 0.1 * Math.sin(G.t * 7 + i * 2) + 0.06 * Math.sin(G.t * 17 + i)) * a, 0.22); }
-  for (const f of G.fx) { const q = 1 - f.t / f.life; if (f.kind === 'ring') addLight(f.x, f.y, Math.max(30, f.R * 1.2), f.color && f.color[0] === '#' && f.color.length === 7 ? f.color : '#ffe8b0', q * 0.8, 0.14); else if (f.kind === 'arc') addLight((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 60, '#a8ecff', q, 0.25); else if (f.kind === 'flash') addLight(f.x, f.y, 30, '#fff0b0', q, 0.2); }
+  const p = G.p, dt = clamp(G.t - LIT.t, 0, 0.05), M = MOODS[L.look], N = M.night, list = LIT.list = []; LIT.t = G.t; LIT.dt = dt; LIT.on = true; LIT.sun = M.sun; LIT.cast = null;
+  // dapples: broad patches of sun or moonlight that stay where they are on the ground, so everyone walks in and out of them
+  const g = 170; for (let y = Math.floor(G.vy / g) - 1; y <= (G.vy + VH) / g + 1; y++) for (let x = Math.floor(G.vx / g) - 1; x <= (G.vx + VW) / g + 1; x++) addLight((x + hash(x, y, 31)) * g, (y + hash(x, y, 32)) * g, 80 + hash(x, y, 33) * 50, M.lamp, N ? 0.2 : 0.26, 0);
+  if (N) addLight(p.x, p.y - 8, 120, M.lamp, 0.34 * (G.state === 'dying' || G.state === 'dead' ? 0.5 : 1), 0); // a faint glow to see by after dark
+  const d = N ? 1 : 0.5; // by day, small lights barely show
+  if (p.kick > 0.4) { const [c] = SHOT_GLOW[p.guns[p.gi].g.b] || ['#ffe0a0']; addLight(p.x + Math.cos(p.aim) * 20, p.y - 10 + Math.sin(p.aim) * 20, 40, c, Math.min(1, p.kick / 3) * d, 0.16); } // each shot flashes
+  let n = 0; for (const b of G.pb) { if (n++ > 22) break; const [c, r] = SHOT_GLOW[b.g.b] || ['#ffe8b0', 20]; addLight(b.x, b.y, r, c, 0.5 * d, 0.2); }
+  for (const e of G.foes) { const f = FOE_GLOW[e.id]; if (f) addLight(e.x, e.y + f[2], f[1], f[0], (0.5 + 0.08 * Math.sin(e.t * 7 + e.wa)) * d, 0.1); else if (e.boss && N) addLight(e.x, e.y - 24, 90, M.lamp, 0.25, 0); }
+  for (const s of G.spawns) addLight(s.x, s.y, 34, '#ffd0f0', 0.6 * d, 0.16);
+  if (G.portal) addLight(G.portal.x, G.portal.y, 78, ['#ffd0e8', '#ffecb0', '#c8f4d8', '#c4dcff'][Math.floor(G.t * 2) % 4], 0.7, 0.2);
+  for (const it of G.items) if (it.ped && (!it.room || it.room.seen)) addLight(it.x, it.y - 6, 30, '#fff0b8', 0.4 * d, 0.08);
+  for (const r of L.rooms) if (r.seen) { const a = (1 - r.fade) * (N ? 1 : 0.6); for (const q of r.props) if (q.kind === 'keeper') addLight(q.x, q.y - 14, 92, '#ffdca0', 0.6 * a, 0.08); else if (q.kind === 'chest' && !q.open) addLight(q.x, q.y - 4, 32, '#fff0b0', 0.4 * a, 0.08); if (r.glows) for (const [x, y, rad, c, i] of r.glows) addLight(x, y, rad, c, (0.82 + 0.06 * Math.sin(G.t * 7 + i * 2) + 0.04 * Math.sin(G.t * 17 + i)) * a, 0.2); }
+  for (const f of G.fx) { const q = 1 - f.t / f.life; if (f.kind === 'ring') addLight(f.x, f.y, Math.max(30, f.R * 1.2), f.color && f.color[0] === '#' && f.color.length === 7 ? f.color : '#ffe8b0', q * 0.6 * d, 0.1); else if (f.kind === 'arc') addLight((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 60, '#a8ecff', q * d, 0.2); else if (f.kind === 'flash') addLight(f.x, f.y, 26, '#fff0b0', q * d, 0.14); }
   // far-off lightning over the Keep: one slow swell now and then, not a strobe
   LIT.storm = 0; if (M.storm) { const c = G.t % 11; LIT.storm = (c < 0.5 ? c * 2 : c < 2 ? 1 - (c - 0.5) / 1.5 : 0) * 0.45 * SKY.calm; }
 }
 
-// --- shadows on the ground: they stretch away from whatever shines on them -------------------------------------------
-const _shadow = shadow;
+// --- shadows on the ground: the outline of whoever stands there, laid down on the side away from the sun ---------------
+const _shadow = shadow, SHADE = 'rgb(48,36,104)', _laid = new WeakMap();
 shadow = function (x, y, r) {
-  if (!LIT.on) return _shadow(x, y, r); let sx = 0, sy = 0, s = 0;
-  for (const l of LIT.list) { if (l.r < 40) continue; const dx = x - l.x, dy = y - l.y - 6, d = Math.hypot(dx, dy); if (d > l.r || d < 5) continue; const w = (1 - d / l.r) * l.power; sx += dx / d * w; sy += dy / d * w; s += w; }
-  const m = Math.hypot(sx, sy), a = m > 0.02 ? Math.atan2(sy, sx) : 0, far = Math.min(1, m) * r * 1.1; cx.fillStyle = 'rgba(44,34,100,' + (0.2 + Math.min(0.16, s * 0.14)) + ')';
-  cx.beginPath(); cx.ellipse(x + Math.cos(a) * far * 0.6, y + Math.sin(a) * far * 0.45, r + far * 0.6 * Math.abs(Math.cos(a)), r * 0.42 + far * 0.35 * Math.abs(Math.sin(a)), 0, 0, TAU); cx.fill();
+  if (!LIT.on) return _shadow(x, y, r);
+  cx.globalAlpha = LIT.sun[2] * 0.8; cx.fillStyle = SHADE; cx.beginPath(); cx.ellipse(snap(x), snap(y), r * 0.9, r * 0.34, 0, 0, TAU); cx.fill(); cx.globalAlpha = 1; LIT.cast = [x, y + 1]; // the darker spot right under the feet
 };
-// walls and furniture block the hero's light: every side that faces away throws a wedge of shade
-function castShade(g, L, l, c, r) {
-  const X = v => (v - l.x) / c + r, Y = v => (v - l.y) / c + r, far = l.r * 1.6, box = (x0, y0, x1, y1) => {
-    for (const [ax, ay, bx, by, nx, ny] of [[x0, y0, x1, y0, 0, -1], [x1, y0, x1, y1, 1, 0], [x1, y1, x0, y1, 0, 1], [x0, y1, x0, y0, -1, 0]]) {
-      if (nx * (ax - l.x) + ny * (ay - l.y) <= 0) continue; const da = Math.hypot(ax - l.x, ay - l.y) || 1, db = Math.hypot(bx - l.x, by - l.y) || 1;
-      const q = [[ax, ay], [bx, by], [bx + (bx - l.x) / db * far, by + (by - l.y) / db * far], [ax + (ax - l.x) / da * far, ay + (ay - l.y) / da * far]]; let s = 0; q.forEach(([u, v], i) => { const [u2, v2] = q[(i + 1) % 4]; s += u * v2 - u2 * v; }); if (s < 0) q.reverse();
-      q.forEach(([u, v], i) => i ? g.lineTo(X(u), Y(v)) : g.moveTo(X(u), Y(v))); g.closePath();
-    }
-  }, m = (x, y) => x < 0 || y < 0 || x >= L.W || y >= L.H ? 0 : L.map[y * L.W + x];
-  g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath();
-  for (let y = Math.floor((l.y - l.r) / TS); y <= (l.y + l.r) / TS; y++) for (let x = Math.floor((l.x - l.r) / TS); x <= (l.x + l.r) / TS; x++) if (m(x, y) === 2 && (m(x - 1, y) === 1 || m(x + 1, y) === 1 || m(x, y - 1) === 1 || m(x, y + 1) === 1)) box(x * TS + 2, y * TS + 3, x * TS + TS - 2, y * TS + TS - 1);
-  g.fill(); g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath();
-  if (G.room) for (const q of G.room.props) if (Math.hypot(q.x - l.x, q.y - l.y) < l.r && Math.hypot(q.x - l.x, q.y - l.y) > 12) { const a = q.w / 2 - 3, b = q.h / 2 - 1; box(q.x - a, q.y - b, q.x + a, q.y + b); } g.fill(); g.globalCompositeOperation = 'source-over';
+function laidDown(img, flip) { // the picture flattened along the ground, row by row, so it stays on the pixel grid
+  const [sx, sy] = LIT.sun; let m = _laid.get(img); if (!m) _laid.set(img, m = {}); const key = [flip, sx, sy].join(); if (m[key]) return m[key];
+  const w = img.width, h = img.height, rows = Math.max(1, Math.round(h * sy)), reach = Math.ceil(h * Math.abs(sx)), c = newCanvas(w + reach * 2, rows), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  for (let j = 0; j < rows; j++) { const up = (j + 0.5) / sy, dx = reach + Math.round(up * sx); g.save(); if (flip) { g.translate(dx + w, 0); g.scale(-1, 1); } else g.translate(dx, 0); g.drawImage(img, 0, Math.max(0, Math.min(h - 1, Math.floor(h - up))), w, 1, 0, j, w, 1); g.restore(); }
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = SHADE; g.fillRect(0, 0, c.width, rows); g.globalCompositeOperation = 'destination-out'; // thinner towards the head, in three steps
+  for (const [t, a] of [[0.35, 0.2], [0.6, 0.25], [0.82, 0.3]]) { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(0, Math.round(rows * t), c.width, rows); }
+  return m[key] = { c, x: reach + w / 2 };
+}
+function castShadow(img, x, y, sx) { // spr() calls this just before it draws anyone
+  const gy = LIT.cast[1], s = laidDown(img, sx < 0), k = kOf(img) * Math.abs(sx), z = Math.max(0, gy - y); LIT.cast = null; cx.globalAlpha = LIT.sun[2]; cx.drawImage(s.c, snap(x + z * LIT.sun[0] - s.x * k), snap(gy + z * LIT.sun[1] - 1), s.c.width * k, s.c.height * kOf(img)); cx.globalAlpha = 1;
 }
 // --- lay the light over the scene -----------------------------------------------------------------------------------
 function applyLight(L) {
   const c = cell(), M = MOODS[L.look], w = Math.ceil(VW / c) + 2, h = Math.ceil(VH / c) + 2, ox = Math.floor(G.vx / c), oy = Math.floor(G.vy / c);
-  if (!LIT.map || LIT.map.width !== w || LIT.map.height !== h) { LIT.map = newCanvas(w, h); LIT.tmp = newCanvas(8, 8); }
+  if (!LIT.map || LIT.map.width !== w || LIT.map.height !== h) { LIT.map = newCanvas(w, h); }
   const g = LIT.map.getContext('2d'); g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = LIT.storm ? mix(M.amb, '#dce4ff', LIT.storm) : M.amb; g.fillRect(0, 0, w, h);
   if (M.clouds) { g.globalAlpha = M.clouds; for (let i = 0; i < 5; i++) { const q = glowSprite('#3c3484', 44), pw = w + 200, ph = h + 160, X = ((i * 173 + G.t * 7 - ox) % pw + pw) % pw - 100, Y = ((i * 97 + G.t * 2.5 - oy) % ph + ph) % ph - 80; g.drawImage(q, Math.round(X), Math.round(Y - 22), 130, 76); g.drawImage(q, Math.round(X + 40), Math.round(Y - 44), 90, 70); } } // shade of clouds passing overhead
   g.globalCompositeOperation = 'lighter';
   for (const l of LIT.list) {
     const r = Math.round(l.r / c), q = glowSprite(l.color, r), X = Math.round(l.x / c) - ox - r, Y = Math.round(l.y / c) - oy - r; g.globalAlpha = Math.min(1, l.power);
-    if (l.hero) { const t = LIT.tmp, n = r * 2; if (t.width !== n) { t.width = n; t.height = n; } const k = t.getContext('2d'); k.clearRect(0, 0, n, n); k.drawImage(q, 0, 0); castShade(k, L, l, c, r); g.drawImage(t, X, Y); } else g.drawImage(q, X, Y);
+    g.drawImage(q, X, Y);
   }
   g.globalAlpha = 1; cx.globalCompositeOperation = 'multiply'; cx.drawImage(LIT.map, ox * c, oy * c, w * c, h * c); cx.globalCompositeOperation = 'source-over';
 }
