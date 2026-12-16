@@ -4,7 +4,7 @@ A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, clear th
 
 ## Play
 
-**Windows app:** download `CloudpuffKeep.exe` from the [latest release](https://github.com/carrieroe/cloudpuff-keep/releases/latest) and double-click it. There is nothing to install. The app is not code-signed, so Windows may show "Windows protected your PC" the first time. Only continue (More info, then Run anyway) if you got it from that page.
+**Windows app:** download `CloudpuffKeep.exe` from the [latest release](https://github.com/carrieroe/cloudpuff-keep/releases/latest), or from the `download` folder of this project, and double-click it. There is nothing to install. The app is not code-signed, so Windows may show "Windows protected your PC" the first time. Only continue (More info, then Run anyway) if you got it from one of those two places.
 
 **Any computer:** download the project and open `index.html` in a browser.
 
