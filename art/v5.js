@@ -27,7 +27,7 @@ function form(g, shape, ramp, line, o = {}) {
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (M[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2, cuts = o.cuts || [-0.62, 0.3, 0.74, 1.05], sd = o.seed || 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (M[y * W + x]) {
-    const u = (x + 0.5 - cx) / rx * (o.flip ? -1 : 1), v = (y + 0.5 - cy) / ry, w = (Math.sqrt((u + 0.3) * (u + 0.3) + (v + 0.5) * (v + 0.5)) * 1.25 - 1.05) * 0.72 + (v * 0.82 + u * 0.42) * 0.28 + Math.sin(u * 4.1 + sd) * 0.05 + Math.sin(v * 5.3 - u * 2.2 + sd * 2) * 0.05;
+    const u = (x + 0.5 - cx) / rx * (!!o.flip !== !!form.turned ? -1 : 1), v = (y + 0.5 - cy) / ry, w = (Math.sqrt((u + 0.3) * (u + 0.3) + (v + 0.5) * (v + 0.5)) * 1.25 - 1.05) * 0.72 + (v * 0.82 + u * 0.42) * 0.28 + Math.sin(u * 4.1 + sd) * 0.05 + Math.sin(v * 5.3 - u * 2.2 + sd * 2) * 0.05;
     let i = 0; while (i < ramp.length - 1 && w > cuts[i]) i++; D[y * W + x] = ramp[i];
   }
   if (x1 >= x0) tidy(t, 2, x0, x1, y0, y1);

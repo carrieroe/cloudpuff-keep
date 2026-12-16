@@ -4,7 +4,7 @@
 // --- drawing functions that must scale the new art --------------------------------------------------------
 const cardK = img => Math.max(1, Math.floor(43 * S / img.tall)) / S; // hero cards on the title screen: whole pixels, and always inside the box
 const kOf = img => !img.art ? 1 : G.state === 'title' && img.tall ? cardK(img) : artK();
-spr = function (img, x, y, sx = 1, sy = 1, rot = 0) { if (LIT.on && LIT.cast && img.width) castShadow(img, x, y, sx); const k = kOf(img); if (img.tall && G.state === 'title') { sx /= sy > 1 ? sy : 1; sy = Math.min(sy, 1); } cx.save(); cx.translate(snap(x), snap(y)); if (rot) cx.rotate(rot); cx.scale(sx * k, sy * k); cx.drawImage(img, -img.width / 2, -img.height); cx.restore(); };
+spr = function (img, x, y, sx = 1, sy = 1, rot = 0) { if (LIT.on && LIT.cast && img.width) castShadow(img, x, y, sx); img = facing(img, sx < 0); const k = kOf(img); if (img.tall && G.state === 'title') { sx /= sy > 1 ? sy : 1; sy = Math.min(sy, 1); } cx.save(); cx.translate(snap(x), snap(y)); if (rot) cx.rotate(rot); cx.scale(sx * k, sy * k); cx.drawImage(img, -img.width / 2, -img.height); cx.restore(); };
 center = function (img, x, y, rot = 0, k = 1) {
   const a = img.art ? artK() : 1; if (!rot && k === 1) { cx.drawImage(img, snap(x - img.width * a / 2), snap(y - img.height * a / 2), img.width * a, img.height * a); return; }
   cx.save(); cx.translate(snap(x), snap(y)); cx.rotate(rot); cx.scale(k * a, k * a); cx.drawImage(img, -img.width / 2, -img.height / 2); cx.restore();
@@ -14,7 +14,7 @@ const _whiteOf = whiteOf; whiteOf = c => { const w = _whiteOf(c); w.art = c.art;
 drawBroomRider = function (hero, x, y, f, tilt, k = 1) {
   const s = SPR.hero[hero], q = k === 1 ? artK() : Math.max(1, Math.floor(40 * k * S / 60)) / S; // the big one floats between title and cards, so it must not outgrow its space
   cx.save(); cx.translate(snap(x), snap(y)); cx.scale(f * q, q); cx.rotate(tilt);
-  if (hero === 'witch') cx.drawImage(SPR.ride, -42, -58);
+  if (hero === 'witch') cx.drawImage(facing(SPR.ride, f < 0), -42, -58);
   else { cx.drawImage(SPR.broom, -40, -10); cx.drawImage(s.happy, -s.happy.width / 2, 6 - s.happy.height); cx.drawImage(SPR.broom, 30, 0, 48, 20, -10, -10, 48, 20); }
   cx.restore();
 };

@@ -14,7 +14,8 @@ class Buf { // a picture in art pixels with hard edges only
 }
 // piles of round puffs: every tone is the same pile, shifted up and shrunk a little
 const PUFF = [[0, 2, 1.5], [0, 1, 0], [0, -2, -2], [-1, -5, -5], [-3, -8, -10]], PUFF_BACK = [[0, 2, 1.5], [0, 1, 0], [-1, -2, -2], [-3, -6, -8]], PUFF_IN = [[0, 1, 1], [0, 0, -1], [-1, -3, -3], [-2, -6, -6], [-4, -8, -8.9]], PUFF_SKY = [[0, 2, 1], [0, 0, 0], [-1, -3, -3], [-2, -7, -9]];
-const puffs = (b, list, steps, tones, wrap) => steps.forEach(([dx, dy, g], i) => { const k = u32(tones[i]); for (const [x, y, r] of list) if (r + g > 1 && (g > -9 || r > 19)) b.ell(x + dx, y + dy, r + g, (r + g) * 0.84, k, wrap); });
+function* puffSteps(b, list, steps, tones, wrap) { let n = 0; for (let i = 0; i < steps.length; i++) { const [dx, dy, g] = steps[i], k = u32(tones[i]); for (const [x, y, r] of list) if (r + g > 1 && (g > -9 || r > 19)) { b.ell(x + dx, y + dy, r + g, (r + g) * 0.84, k, wrap); if (++n % 40 === 0) yield; } } }
+const puffs = (...a) => { for (const _ of puffSteps(...a)); };
 
 // ground: five tones, warm middle to cool edge. wall: clouds or leaves round the room. back: a second bank behind it. inner: walls inside a room.
 // bits: little dabs on the inner walls (and on the outer wall when leafy). sky: what lies beyond the floor. seam: paving, as [width, height]
@@ -100,10 +101,11 @@ function sunShade(b, list, a) {
   for (const [cx, cy, r] of list) for (let y = Math.max(0, Math.ceil(cy - r * 0.8)), ry = r * 0.8; y <= cy + ry && y < b.h; y++) { const h = r * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)), x1 = Math.min(w, Math.round(cx + h)); for (let x = Math.max(0, Math.round(cx - h)); x < x1; x++) { const i = y * w + x; if (!done[i] && b.d[i]) { done[i] = 1; b.d[i] = dark(b.d[i]); } } }
 }
 // --- painting one room or hallway, plus the wall around it ------------------------------------------------------
-function paintPlace(L, o, isRoom) {
-  const Q = decorOf(L.look), th = LOOKS[L.look], G5 = th.g, D = 1 / artK(), P = 3, x0 = o.x - P, y0 = o.y - P - 1, b = new Buf(Math.ceil((o.w + P * 2) * TS * D), Math.ceil((o.h + P * 2 + 1) * TS * D));
+function* paintSteps(L, o, isRoom) { // every "yield" is a place where the painting may pause until the next frame
+  const A = artA(), Q = decorOf(L.look), th = LOOKS[L.look], G5 = th.g, D = 1 / artK(), P = 3, x0 = o.x - P, y0 = o.y - P - 1, b = new Buf(Math.ceil((o.w + P * 2) * TS * D), Math.ceil((o.h + P * 2 + 1) * TS * D));
   const px = wx => (wx - x0 * TS) * D, py = wy => (wy - y0 * TS) * D, m = (x, y) => L.map[y * L.W + x], own = (x, y) => x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h;
   for (let j = 0; j < b.h; j++) {
+    if (j % 12 === 0) yield;
     const wy = y0 * TS + (j + 0.5) / D, ty = Math.floor(wy / TS); if (ty < o.y || ty >= o.y + o.h) continue;
     const row = Math.floor(wy * D / 3), jit = (hash(row, 7) - 0.5) * 24, wa = Math.round(wy * D), sm = th.seam, course = sm ? Math.floor(wa / sm[1]) : 0;
     for (let i = 0; i < b.w; i++) {
@@ -114,6 +116,7 @@ function paintPlace(L, o, isRoom) {
       b.d[j * b.w + i] = G5[k];
     }
   }
+  yield;
   // loose brush strokes, grass and tiny flowers
   for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) {
     const h = hash(x, y, 3), X = Math.round(px((x + hash(x, y, 4) * 0.6) * TS)), Y = Math.round(py((y + 0.2 + hash(x, y, 5) * 0.5) * TS)); if (m(x, y) !== 1) continue;
@@ -124,6 +127,7 @@ function paintPlace(L, o, isRoom) {
   const lane = (ax, ay, bx, by) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 25)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, w = (i % 2 ? 1 : -1) * 4, v = Math.abs(bx - ax) > Math.abs(by - ay), x = ax + (bx - ax) * t + (v ? 0 : w), y = ay + (by - ay) * t + (v ? w : 0); if (m(Math.floor(x / TS), Math.floor(y / TS)) !== 1) continue; const q = Q.stones[i % 3]; b.stamp(q, px(x) - q.w / 2, py(y) - q.h / 2); } };
   if (isRoom) { const cx = (o.mx + 0.5) * TS, cy = (o.my + 0.5) * TS; for (let i = 1; i < o.doors.length; i += 3) { const [dx, dy, v] = o.doors[i]; v ? lane(cx, cy, cx, (dy + 0.5) * TS) : lane(cx, cy, (dx + 0.5) * TS, cy); } }
   else if (o.w > o.h) lane(o.x * TS, (o.y + 1.5) * TS, (o.x + o.w) * TS, (o.y + 1.5) * TS); else lane((o.x + 1.5) * TS, o.y * TS, (o.x + 1.5) * TS, (o.y + o.h) * TS);
+  yield;
   // walls: a big soft bank round the edge, smaller clumps in the middle
   const back = [], front = [], inner = [], shade = [], cast = [], f = (x, y) => m(x, y) === 1;
   for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
@@ -134,7 +138,8 @@ function paintPlace(L, o, isRoom) {
     back.push([X + sx * 15 * D, Y + sy * 15 * D, r * (1 + hash(x, y, 11) * 0.3)]);
   }
   const dabs = (list, [a, c], flower) => { for (const [x, y, r] of list) for (let i = 0; i < 5; i++) { const t = hash(Math.round(x), Math.round(y), i) * TAU, X = Math.round(x + Math.cos(t) * r * 0.55), Y = Math.round(y - 3 + Math.sin(t) * r * 0.45), k = u32(i % 2 ? a : c); b.rect(X, Y, 3, 1, k); b.put(X - 1, Y + 1, k); b.put(X + 3, Y + 1, k); if (flower && i === 4 && hash(Math.round(x), 4, 4) < 0.3) b.stamp(Q.dabs[1], X, Y); } };
-  puffs(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); sunShade(b, cast, MOODS[L.look].sun[2]); puffs(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); puffs(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
+  yield* puffSteps(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); yield; sunShade(b, cast, MOODS[L.look].sun[2]); yield* puffSteps(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); yield* puffSteps(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
+  yield;
   // things growing along the back wall
   o.glows = [];
   if (isRoom) {
@@ -142,14 +147,30 @@ function paintPlace(L, o, isRoom) {
     if (o.type === 'start' && !open) set(Q.start, o.mx + 0.5);
     for (let x = o.x + 2; x < o.x + o.w - 2; x += 5) { const h = hash(x, o.y, 12); if (Math.abs(x - o.mx) < 5 && (open || o.type === 'start')) continue; const q = Q.wall[Math.floor(h / 0.75 * Q.wall.length)]; if (q) set(q, x); }
   }
-  return { c: b.done(), x: x0 * TS, y: y0 * TS, a: artA() };
+  yield; return { c: b.done(), x: x0 * TS, y: y0 * TS, a: A };
 }
-function placeFor(L, o, isRoom) { if (!o.pic || o.pic.a !== artA()) o.pic = paintPlace(L, o, isRoom); return o.pic; }
+// rooms and halls are painted a few thousandths of a second at a time, nearest first, so a new floor never stutters
+const finish = it => { let r; while (!(r = it.next()).done); return r.value; };
+const paintPlace = (L, o, isRoom) => finish(paintSteps(L, o, isRoom));
+function placeFor(L, o, isRoom) {
+  if (o.pic && o.pic.a === artA()) return o.pic;
+  o.pic = o.job && o.job.a === artA() ? finish(o.job.it) : paintPlace(L, o, isRoom); o.job = null; return o.pic; // needed this instant: finish what was started
+}
+function paintAhead(L, ms) {
+  const end = performance.now() + ms, A = artA(), p = G.p;
+  while (performance.now() < end) {
+    let o = L.painting; if (!o || !o.job || o.job.a !== A) {
+      o = null; let best = 1e9; for (const list of [L.halls, L.rooms]) for (const q of list) { if (q.pic && q.pic.a === A) continue; const d = Math.hypot(Math.max(q.x * TS - p.x, 0, p.x - (q.x + q.w) * TS), Math.max(q.y * TS - p.y, 0, p.y - (q.y + q.h) * TS)); if (d < best) { best = d; o = q; } }
+      if (!o) return false; o.job = { a: A, it: paintSteps(L, o, L.rooms.includes(o)) }; L.painting = o;
+    }
+    let r; while (!(r = o.job.it.next()).done && performance.now() < end); if (r.done) { o.pic = r.value; o.job = null; L.painting = null; }
+  }
+  return true;
+}
 paintFloor = function (map, W, H, floor) { decorOf(floor); const c = newCanvas(1, 1); return { img: c, sky: c, look: floor, beat: 0 }; };
 function drawPlaces(L, vx, vy) {
   const k = artK(); drawSkybox(L, vx, vy);
   const put = (o, isRoom, a) => { if (a <= 0) return; const p = placeFor(L, o, isRoom), pw = p.c.width * k, ph = p.c.height * k; if (p.x > vx + VW || p.x + pw < vx || p.y > vy + VH || p.y + ph < vy) return; cx.globalAlpha = a; cx.drawImage(p.c, p.x, p.y, pw, ph); cx.globalAlpha = 1; };
   for (const q of L.halls) put(q, false, 1 - Math.min(q.a.fade, q.b.fade)); for (const r of L.rooms) put(r, true, 1 - r.fade);
-  const next = L.rooms.find(r => !r.pic); if (next && Math.floor(G.t * 8) !== L.painted) { L.painted = Math.floor(G.t * 8); placeFor(L, next, true); } // paint rooms ahead of time, a few per second
-  if (++L.beat % 6 === 0) drawAhead(); // finish any monsters the title screen had no time for
+  if (!paintAhead(L, 4) && ++L.beat % 4 === 0) drawAhead(); // once the floor is ready, finish any drawings the title screen had no time for
 }

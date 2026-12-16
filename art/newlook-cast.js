@@ -4,6 +4,16 @@
 const artA = () => Math.max(1, Math.round(S * 2 / 3)), artK = () => artA() / S;
 const art = (w, h, f) => { const g = new Pix(w, h); f(g); const c = g.canvas(); c.art = true; return c; };
 
+// the same shape filling as js/sprites.js, pixel for pixel, but worked out once per row: the finer art has far more pixels to fill
+Pix.prototype.poly = function (p, c) {
+  const n = p.length; let top = Infinity, low = -Infinity; for (const q of p) { if (q[1] < top) top = q[1]; if (q[1] > low) low = q[1]; }
+  for (let y = Math.max(0, Math.floor(top) - 1), end = Math.min(this.h - 1, Math.ceil(low)); y <= end; y++) {
+    const Y = y + 0.5, cuts = []; for (let i = 0, j = n - 1; i < n; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > Y) !== (yj > Y)) cuts.push((xj - xi) * (Y - yi) / (yj - yi) + xi); }
+    cuts.sort((a, b) => a - b); for (let x = 0, k = 0; x < this.w; x++) { while (k < cuts.length && cuts[k] <= x + 0.5) k++; if (k === cuts.length) break; if ((cuts.length - k) % 2) this.d[y * this.w + x] = c; }
+  }
+  return this;
+};
+
 // eyes: [left x, right x, y, height]; hip: first row of the legs; legs: their columns; hand: where a toy is held; wing: half width of a flyer's body
 const RIG = {
   carrie: { eyes: [27, 35, 31, 4], hip: 59, legs: [[21, 29], [30, 39]], hand: [45, 47] },
@@ -16,7 +26,14 @@ const RIG = {
   batty: { eyes: [26, 38, 18, 4], wing: 12 },
   chick: { eyes: [20, 31, 19, 4], hip: 43, legs: [[17, 23], [25, 32]] },
 };
-function pose(k, f, mood) {
+// Turning round mirrors a picture, which would put its bright side away from the sun. So each pose has a twin, lit from the other side,
+// that is used only when mirrored. Twins are drawn in quiet moments; until one is ready the first picture stands in.
+const TO_DRAW = [];
+const litOther = f => { form.turned = true; try { return f(); } finally { form.turned = false; } };
+const twin = (c, make) => { TO_DRAW.push(() => { c.twin = litOther(make); }); return c; };
+const facing = (img, left) => left && img.twin || img;
+const pose = (k, f, mood) => twin(paintPose(k, f, mood), () => paintPose(k, f, mood));
+function paintPose(k, f, mood) {
   const [w, h, draw] = V5[k], R = RIG[k], src = new Pix(w, h), g = new Pix(w, h + 3), top = 3; V5.fr = f; V5.mood = mood; draw(src); V5.fr = 0; V5.mood = null;
   if (mood && R.eyes) {
     const [x1, x2, y, n] = R.eyes, ink = src.get(x1, y + 1);
@@ -46,7 +63,6 @@ function pose(k, f, mood) {
 }
 const poses = k => ({ f: [0, 1, 2, 3].map(f => pose(k, f)), blink: pose(k, 0, 'blink'), hurt: pose(k, 0, 'hurt'), happy: pose(k, 0, 'happy'), w: V5[k][0], h: V5[k][1], key: k });
 // monsters are drawn pose by pose while the title screen is up (or the moment they are needed), so the game opens quickly
-const TO_DRAW = [];
 function lazyPoses(k) {
   const o = { w: V5[k][0], h: V5[k][1], key: k, f: [], get top() { return o.f[0].crown.map(v => v * artK()); } }, add = (on, key, make) => { let c; Object.defineProperty(on, key, { get: () => c || (c = make()) }); TO_DRAW.push(() => on[key]); };
   for (let i = 0; i < 4; i++) add(o.f, i, () => pose(k, i)); for (const m of ['blink', 'hurt', 'happy']) add(o, m, () => pose(k, 0, m)); return o;
@@ -89,8 +105,8 @@ const flipV = g => { form(g, R5(10.5, 25, 9.5, 24, 2), WOOD, '#70344c', { cuts: 
 function buildNewCast() {
   V5.bare = true; // heroes leave their toys to the game, which aims them
   SPR.hero = { witch: poses('carrie'), bunny: poses('mochi'), cat: poses('purrin'), bear: poses('kuma') };
-  V5.riding = true; const [w, h, draw] = V5.carrie, her = new Pix(w, h); draw(her); V5.riding = false;
-  SPR.ride = art(78, 72, g => { const b = new Pix(78, 20); broomArt(b); b.d.forEach((c, i) => { if (c) g.set(i % 78, Math.floor(i / 78) + 48, c); }); her.d.forEach((c, i) => { if (c) g.set(i % w + 12, Math.floor(i / w), c); }); });
+  const rider = () => { V5.riding = true; const [w, h, draw] = V5.carrie, her = new Pix(w, h); draw(her); V5.riding = false; return art(78, 72, g => { const b = new Pix(78, 20); broomArt(b); b.d.forEach((c, i) => { if (c) g.set(i % 78, Math.floor(i / 78) + 48, c); }); her.d.forEach((c, i) => { if (c) g.set(i % w + 12, Math.floor(i / w), c); }); }); };
+  SPR.ride = twin(rider(), rider);
   SPR.broom = art(78, 20, broomArt);
   for (const id in TOYS) SPR.gun[id] = art(42, 27, TOYS[id]);
   const P = SPR.prop, pix = q => { const c = q.canvas(); c.art = true; return c; };
