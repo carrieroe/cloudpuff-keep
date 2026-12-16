@@ -25,7 +25,7 @@ $parts = foreach ($n in 256, 64, 48, 32, 24, 16) {
   $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
   [pscustomobject]@{ Size = $n; Data = $m.ToArray() }
 }
-$ico = Join-Path $tmp 'icon.ico'
+$ico = Join-Path $PSScriptRoot 'icon.ico'
 $w = New-Object IO.BinaryWriter([IO.File]::Create($ico))
 $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$parts.Count)
 $at = 6 + 16 * $parts.Count
