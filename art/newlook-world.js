@@ -236,13 +236,26 @@ const _update = update; update = function (dt) {
   for (let i = 0; i < n; i++) if (H['Digit' + (i + 1)]) return startMode(i);
   if (H.Escape) closeModes(); else if (go) startMode(modeAt);
 };
+// The mouse pointer: a little mitten that points with one finger. It wiggles at rest, taps over anything clickable and pokes on a click.
+const HAND = { at: -1e9, tip: [3, 6] };
+addEventListener('pointerdown', () => { HAND.at = performance.now(); });
+function buildHand(reach, curl) { // reach = how far the pointing finger is pulled in, curl = how tightly the rest of the hand closes
+  const b = new Buf(34, 34), C = [18, 18], line = '#48306c', skin = ['#fff6ea', '#ffdccc', '#f0a4b8'], at = (d, p) => [C[0] - d * 0.707 + p * 0.707, C[1] - d * 0.707 - p * 0.707];
+  const bean = ([x0, y0], [x1, y1], r, [hi, mid, lo]) => { for (const [c, g, o] of [[line, 1, 0], [lo, 0, 0], [mid, -0.5, -0.5], [hi, -1.5, -0.9]]) for (let i = 0; i <= 12; i++) { const t = i / 12; if (r + g > 0.5) b.ell(x0 + (x1 - x0) * t + o + 0.5, y0 + (y1 - y0) * t + o + 0.5, r + g, r + g, u32(c)); } };
+  bean(at(-8.5, -4.5), at(-8.5, 4.5), 3.2, ['#b8b0ff', '#8c84f4', '#6458cc']); // cuff
+  bean(at(-2, -1.5), at(0.5, 1.5), 6, skin);
+  bean(at(2.5 - curl, 7.4), at(0, 7), 2.3, skin); bean(at(4.6 - curl, 4.9), at(1, 4.5), 2.5, skin); bean(at(6 - curl, 1.8), at(2, 1.5), 2.6, skin);
+  bean(at(16 - reach, -2), at(3, -2), 3, skin); bean(at(4.5 - curl, -6.2), at(-2, -5.2), 2.2, skin);
+  const [sx, sy] = at(-8.5, 0).map(Math.round); b.rect(sx - 1, sy, 3, 1, u32('#ffe27a')); b.rect(sx, sy - 1, 1, 3, u32('#ffe27a')); return b.done();
+}
 const newDrawCursor = function () {
-  if (In.touch) return;
-  const x = In.mx, y = In.my;
-  if (G.state !== 'play') { center(SPR.fx.star, x, y); return; }
-  const r = 5 + Math.min(4, G.p.kick);
-  for (const [c, o] of [[INK, 1], ['#ffffff', 0]]) { cx.fillStyle = c; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) cx.fillRect(snap(x + a - (b ? 1 : 2) - o), snap(y + b - (b ? 2 : 1) - o), (b ? 2 : 4) + o * 2, (b ? 4 : 2) + o * 2); }
-  cx.fillStyle = '#ff5f7f'; cx.fillRect(snap(x - 1), snap(y - 1), 2, 2);
+  if (In.touch) return; const now = performance.now(), k = artK(), x = In.mx, y = In.my, play = G.state === 'play', since = now - HAND.at, poke = since < 150 || (In.down && now % 180 < 100);
+  if (!HAND.f) HAND.f = [buildHand(0, 0), buildHand(1.6, 0.4), buildHand(4, 1.4)];
+  const over = !play && (q => q && q.w * q.h < VW * VH * 0.25)(btns.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)), beat = over ? now % 420 < 210 : now % 1300 > 1000;
+  const n = poke ? 2 : beat ? 1 : 0, away = poke ? -1 : over && beat ? 2 : 0; // the hand leans back, then taps
+  if (play) { const r = 5 + Math.min(4, G.p.kick); for (const [c, o] of [[INK, 1], ['#ffffff', 0]]) { cx.fillStyle = c; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) cx.fillRect(snap(x + a - 1 - o / 2), snap(y + b - 1 - o / 2), 2 + o, 2 + o); } } // four aiming dots still open up with the kick of each shot
+  if (since < 260) { const q = since / 260, r = (5 + q * 8) * k; cx.fillStyle = '#ffe27a'; cx.globalAlpha = 1 - q; for (let i = 0; i < 5; i++) { const a = Math.PI * (0.75 + i * 0.25) - 0.25 * Math.PI; cx.fillRect(snap(x + Math.cos(a) * r), snap(y + Math.sin(a) * r), 2 * k, 2 * k); } cx.globalAlpha = 1; } // little sparks on a click
+  cx.drawImage(HAND.f[n], snap(x - (HAND.tip[0] - away) * k), snap(y - (HAND.tip[1] - away) * k), 34 * k, 34 * k);
 };
 
 // --- start-up ----------------------------------------------------------------------------------------------
