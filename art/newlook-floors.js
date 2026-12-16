@@ -129,7 +129,7 @@ function paintPlace(L, o, isRoom) {
   for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
     if (m(x, y) !== 2) continue; const r = (10 + hash(x, y, 8) * 6.5) * D, ox = (hash(x, y, 9) - 0.5) * 7, oy = (hash(x, y, 10) - 0.5) * 7, X = px((x + 0.5) * TS + ox), Y = py((y + 0.5) * TS + oy);
     if (isRoom && own(x, y)) { inner.push([X, Y - 1, r * 0.9]); const q = MOODS[L.look].sun; for (const t of [10, 20, 30]) cast.push([X + q[0] * t * D, Y + (4 + q[1] * t) * D, r * 0.92]); continue; }
-    const top = y < o.y, bot = y >= o.y + o.h, sx = x < o.x ? -1 : x >= o.x + o.w ? 1 : 0, sy = top ? -1 : bot ? 1 : 0; front.push([X + sx * 1.5 * D, Y + (top ? -3 : bot ? -2.5 : 0) * D, Math.max(r, 12.5 * D)]); if (top) shade.push([X - 5 * D, Y + 8 * D, r]); if (sx > 0) cast.push([X + MOODS[L.look].sun[0] * 26 * D, Y + 6 * D, r]); // the sun stands high on the right, so the top and right walls shade the floor
+    const top = y < o.y, bot = y >= o.y + o.h, sx = x < o.x ? -1 : x >= o.x + o.w ? 1 : 0, sy = top ? -1 : bot ? 1 : 0; front.push([X + sx * 1.5 * D, Y + (top ? -3 : bot ? -2.5 : 0) * D, Math.max(r, 12.5 * D)]); if (top) shade.push([X + 5 * D, Y + 8 * D, r]); if (sx < 0) cast.push([X + MOODS[L.look].sun[0] * 26 * D, Y + 6 * D, r]); // the sun stands high on the left, so the top and left walls shade the floor
    
     back.push([X + sx * 15 * D, Y + sy * 15 * D, r * (1 + hash(x, y, 11) * 0.3)]);
   }

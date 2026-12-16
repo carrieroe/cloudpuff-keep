@@ -3,14 +3,15 @@
 // way, lamps and shots that glow, and dust that stirs and catches the light. Looks only, no game rules.
 // All of it stays on a chunky pixel grid: light falls in stepped rings with a checkered edge, never a smooth blur.
 
+// All the art is shaded as if lit from the upper left, so that is where the sun and moon stand and shadows fall to the right.
 // amb: the light everywhere, before sun patches and lamps. sun: how far a shadow reaches sideways and down for each step of height, and how dark it is. sky: top to bottom. air: what floats about, as [colour, drift x, drift y, shape]
 const MOODS = [
-  { amb: '#d8d8f4', sun: [-0.58, 0.34, 0.32], lamp: '#ffeec4', sky: ['#6672d8', '#868cec', '#b4a8f6', '#efc8ee'], air: ['#fffbd4', 5, -4, 'dot'], clouds: 0.1 },
-  { amb: '#e4dce8', sun: [-0.5, 0.32, 0.3], lamp: '#fff0cc', sky: ['#2890c8', '#38a8d8', '#50bce0', '#84d8e8'], air: ['#ffffff', 14, -3, 'dot'], clouds: 0.16 },
-  { amb: '#8c8ad0', night: 1, sun: [-0.64, 0.36, 0.42], lamp: '#ffe0a4', sky: ['#1c2054', '#2c3078', '#484c9c', '#7c68b8'], air: ['#fff0a8', 2, -6, 'star'], clouds: 0 },
-  { amb: '#dadcf4', sun: [-0.6, 0.34, 0.28], lamp: '#fff2dc', sky: ['#64aeec', '#90ccf8', '#bce4fc', '#fce4f2'], air: ['#ffffff', -10, 22, 'flake'], clouds: 0.1 },
-  { amb: '#e4c8cc', sun: [-0.95, 0.36, 0.32], lamp: '#ffe6b0', sky: ['#d07090', '#f09888', '#ffbc90', '#ffe0ac'], air: ['#ffb060', -16, 14, 'leaf'], clouds: 0.1 },
-  { amb: '#989cd4', night: 1, sun: [-0.42, 0.3, 0.34], lamp: '#f4ecd8', sky: ['#201e50', '#34326c', '#50488c', '#7c68ac'], air: ['#b8d4ff', -70, 300, 'rain'], clouds: 0.1, storm: 1 },
+  { amb: '#d8d8f4', sun: [0.58, 0.34, 0.32], lamp: '#ffeec4', sky: ['#6672d8', '#868cec', '#b4a8f6', '#efc8ee'], air: ['#fffbd4', 5, -4, 'dot'], clouds: 0.1 },
+  { amb: '#e4dce8', sun: [0.5, 0.32, 0.3], lamp: '#fff0cc', sky: ['#2890c8', '#38a8d8', '#50bce0', '#84d8e8'], air: ['#ffffff', 14, -3, 'dot'], clouds: 0.16 },
+  { amb: '#8c8ad0', night: 1, sun: [0.64, 0.36, 0.42], lamp: '#ffe0a4', sky: ['#1c2054', '#2c3078', '#484c9c', '#7c68b8'], air: ['#fff0a8', 2, -6, 'star'], clouds: 0 },
+  { amb: '#dadcf4', sun: [0.6, 0.34, 0.28], lamp: '#fff2dc', sky: ['#64aeec', '#90ccf8', '#bce4fc', '#fce4f2'], air: ['#ffffff', -10, 22, 'flake'], clouds: 0.1 },
+  { amb: '#e4c8cc', sun: [0.95, 0.36, 0.32], lamp: '#ffe6b0', sky: ['#d07090', '#f09888', '#ffbc90', '#ffe0ac'], air: ['#ffb060', -16, 14, 'leaf'], clouds: 0.1 },
+  { amb: '#989cd4', night: 1, sun: [0.42, 0.3, 0.34], lamp: '#f4ecd8', sky: ['#201e50', '#34326c', '#50488c', '#7c68ac'], air: ['#b8d4ff', -70, 300, 'rain'], clouds: 0.1, storm: 1 },
 ];
 // colour and reach of things that give off light
 const SHOT_GLOW = { bolt: ['#9ce8ff', 40], star: ['#ffe88c', 34], rainbow: ['#ffc4f4', 22], heart: ['#ffb0cc', 34], bubble: ['#b4ecff', 24], bee: ['#ffe08c', 20] }, FOE_GLOW = { marsh: ['#ffcc80', 46, -26], comet: ['#a8e4ff', 40, -10], boo: ['#e0d0ff', 30, -12], wizpuff: ['#ffe89c', 28, -16] };
@@ -114,7 +115,7 @@ function backdrop(n) {
   const k = artK(), w = Math.ceil(VW / k) + 8, h = Math.ceil(VH / k) + 8, key = [n, w, h].join(); if (LIT.backKey === key) return LIT.back; LIT.backKey = key;
   const M = MOODS[n], b = new Buf(w, h), T = []; for (let i = 0; i < 9; i++) { const t = i / 8 * 2.999, j = Math.floor(t); T.push(u32(mix(M.sky[j], M.sky[j + 1], t - j))); }
   for (let y = 0; y < h; y++) { const r = Math.floor(y / 3), j = (hash(r, 7) - 0.5) * 44; for (let x = 0; x < w; x++) { const s = y / h * 8.6 + Math.sin((x + j) * 0.017 + r * 0.08) * 0.5; b.d[y * w + x] = T[Math.max(0, Math.min(8, Math.floor(s)))]; } }
-  const orb = (x, y, rings) => rings.forEach(([c, r, dx = 0]) => b.ell(x + dx, y - dx * 0.4, r, r, u32(c))), X = w * 0.76, Y = h * 0.3;
+  const orb = (x, y, rings) => rings.forEach(([c, r, dx = 0]) => b.ell(x + dx, y - dx * 0.4, r, r, u32(c))), X = w * 0.24, Y = h * 0.3;
   if (n === 2) { orb(X, Y, [['#343a80', 66], ['#484c98', 50], ['#fff0b8', 34], ['#fffbe0', 28, -3]]); for (const [x, y, r] of [[8, -6, 5], [-10, 9, 6], [12, 12, 3]]) b.ell(X + x, Y + y, r, r, u32('#f0d898')); }
   if (n === 4) orb(X, h * 0.62, [['#f8b090', 76], ['#ffc898', 58], ['#ffe0a8', 42], ['#fff4cc', 32]]); if (n === 0 || n === 3) orb(X, Y, [[mix(M.sky[1], '#ffffff', 0.2), 60], [mix(M.sky[2], '#ffffff', 0.4), 44], ['#fffbe8', 28]]);
   if (n === 5) for (let i = 0; i < 7; i++) { const a = i * 0.9; b.ell(X + Math.cos(a) * i * 9, Y + Math.sin(a) * i * 6, 40 - i * 4, 17 - i * 1.6, u32(i % 2 ? '#48428a' : '#5c549e')); }
