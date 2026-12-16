@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Cellar, the new look</title>
+<style>body{margin:0;background:#8a5f95}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas>
+<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script>
+<script src="study.js"></script><script src="study-foes.js"></script><script src="study-foes2.js"></script><script src="stages.js"></script><script src="cellar.js"></script>
+<script>
+const make = (w, h, fn, line, ...a) => { const g = new Pix(w, h); fn(g, ...a); if (line) rim(g); return g.canvas(); };
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'); cv.width = 1299; cv.height = 1998; ctx.imageSmoothingEnabled = false;
+ctx.fillStyle = '#8a5f95'; ctx.fillRect(0, 0, 1299, 1998);
+const put = (c, x, y) => ctx.drawImage(c, x * 3, y * 3, c.width * 3, c.height * 3), say = (s, x, y) => put(textCanvas(s, '#ffd76a'), x, y);
+say('A FIGHT', 6, 4); put(cellar('fight'), 3, 16); say('THE BOSS: KING PUDDING', 6, 261); put(cellar('boss'), 3, 273);
+say('OBJECTS AND PICKUPS', 6, 518); ctx.fillStyle = '#f9e3cf'; ctx.fillRect(9, 530 * 3, 427 * 3, 133 * 3);
+const row = (list, y) => { const all = list.map(k => icon[k] || PROPS[k]()), w = all.reduce((a, c) => a + c.width, 0), gap = (415 - w) / (all.length - 1); let x = 9; for (const c of all) { put(c, Math.round(x), y - c.height); x += c.width + gap; } };
+row(['chestItem', 'chestItemOpen', 'chestGun', 'chestGunOpen', 'pedestal', 'keeper', 'table', 'tableDown'], 598);
+row(['portal', 'gate', 'spawn', 'barrel', 'key', 'heart', 'candy', 'bell', 'shield', 'shot', 'bigshot', 'bolt'], 656);
+</script></html>

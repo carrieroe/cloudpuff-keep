@@ -1,9 +1,7 @@
 'use strict';
 // The six stages as picture-book pages: washes of colour instead of flat tiles, and a lush border instead of hard edges.
-const _h = (x, y, s) => { let n = Math.imul(x + s * 131, 374761393) + Math.imul(y + s * 57, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
-const noise = (x, y, s) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), L = (p, q, t) => p + (q - p) * t; return L(L(_h(X, Y, s), _h(X + 1, Y, s), u), L(_h(X, Y + 1, s), _h(X + 1, Y + 1, s), u), v); };
 const wash = (pal, v) => { const t = Math.max(0, Math.min(5.99, (1 - v) * 6)) | 0; return t % 2 ? mix(pal[t >> 1], pal[(t >> 1) + 1] || pal[2], 0.5) : pal[t >> 1]; }; // three tones and the two between
-const prop = (w, h, fn) => { const g = new Pix(w, h); fn(g); return rim(g).canvas(); };
+const prop = (w, h, fn, clean) => { const g = new Pix(w, h); fn(g); return rim(g, clean).canvas(); };
 const bloom = (g, x, y, c, r = 2) => { for (let i = 0; i < 5; i++) g.ell(x + Math.cos(i * TAU / 5 - 1.57) * r * 1.25, y + Math.sin(i * TAU / 5 - 1.57) * r * 1.15, r * 0.95, r * 0.9, i > 1 && i < 4 ? c[2] : c[1]); g.ell(x, y, r * 0.7, r * 0.7, C.gold[1]); };
 const ballOf = (g, x, y, rx, ry, p) => part(g, [x, y, rx, ry], p[1], q => q.ell(x + rx * 0.2, y + ry * 0.75, rx * 1.1, ry * 0.7, p[2]).ell(x - rx * 0.35, y - ry * 0.45, rx * 0.4, ry * 0.3, p[0]));
 const post = (g, x, y0, y1, w, p) => g.rect(x, y0, w, y1 - y0, p[1]).rect(x, y0, 1, y1 - y0, p[0]).rect(x + w - 1, y0, 1, y1 - y0, p[2]);
@@ -44,32 +42,32 @@ const STAGES = [
   { name: 'MAPLE TEAHOUSE', sky: ['#ffeab0', '#ffc984', '#f99b68'], floor: ['#ffe6b4', '#f8ca8e', '#e2a36e'], wall: ['#d39670', '#ad6b54', '#854a48'], tuft: ['#ffcf5c', '#fb9640', '#dd5a40', '#a03a50'], dot: C.gold, stone: ['#fff6dc', '#f5dfc0', '#d0a48c'], props: [["maple", 40, 98], ["teatable", 164, 82], ["leafpile", 42, 136], ["lantern", 184, 138]], who: [["carrie", 102, 108], ["kettle", 88, 150], ["marsh", 142, 134]] },
   { name: 'STORMCROWN KEEP', sky: ['#8f86c8', '#635ca6', '#443e80'], floor: ['#e6e4fc', '#bfbeec', '#9896d2'], wall: ['#c4a8f6', '#9a7cdf', '#7156b8'], tuft: STORM, dot: C.gold, stone: ['#fff3a8', '#f7d565', '#d09a4c'], props: [["crystal", 34, 88], ["pillar", 180, 90], ["beachchair", 168, 138], ["banner", 30, 144]], who: [["algo", 106, 104], ["grumble", 70, 124], ["comet", 112, 150]] },
 ];
-const PW = 210, PH = 168;
+let PW = 210, PH = 168; // the size of the scene being painted
 function stage(S, n) {
   const g = new Pix(PW, PH), R = (i, k) => _h(i, k, n + 3);
   for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) g.d[y * PW + x] = wash(S.sky, 1.05 - y / PH * 0.9 + (noise(x / 22, y / 9, n) - 0.5) * 0.5);
-  if (n === 2 || n === 5) for (let i = 0; i < 26; i++) g.set(R(i, 1) * PW, R(i, 2) * 30, i % 3 ? '#ffffff' : C.gold[0]);
+  if (n === 2 || n === 5) for (let i = 0; i < PW / 8; i++) g.set(R(i, 1) * PW, R(i, 2) * 30, i % 3 ? '#ffffff' : C.gold[0]);
   // floor and wall
   for (let y = 12; y < PH - 3; y++) for (let x = 5; x < PW - 5; x++) {
     if (y < 36) { const row = (y - 12) / 8 | 0, bx = x + (row % 2) * 8, c = R(bx / 16 | 0, 40 + row), ex = bx % 16, ey = (y - 12) % 8, edge = ex === 0 || ey === 7 || ((ex === 1 || ex === 15) && (ey === 0 || ey === 6)); g.d[y * PW + x] = edge ? S.wall[2] : ey === 0 ? mix(S.wall[0], '#ffffff', 0.3) : wash(S.wall, 0.5 + c * 0.5 - ey * 0.04); }
     else { const v = noise(x / 19, y / 10, n + 9) * 0.65 + noise(x / 6, y / 3.5, n + 20) * 0.35, sh = y < 41 + noise(x / 7, 2, n) * 4 ? 0.45 : 0; g.d[y * PW + x] = wash(S.floor, 0.1 + v * 1.1 - sh); }
   }
   // stepping stones wander down from the door
-  for (let i = 0; i < 12; i++) { const x = 105 + Math.sin(i * 1.1 + n) * (4 + i * 1.6) + (i % 2 ? 7 : -7), y = 44 + i * 9.5, r = 6.5 + R(i, 5) * 2.5; g.ell(x + 0.5, y + 1.4, r, r * 0.56, mix(S.floor[2], '#7a5fa8', 0.2)).ell(x, y, r, r * 0.54, S.stone[1]).ell(x - 1.5, y - 1, r * 0.6, r * 0.26, S.stone[0]).ell(x + r * 0.4, y + r * 0.25, r * 0.4, r * 0.16, S.stone[2]); }
+  for (let i = 0; i < PH / 13; i++) { const x = (PW >> 1) + Math.sin(i * 1.1 + n) * (4 + i * 1.6) + (i % 2 ? 7 : -7), y = 44 + i * 9.5, r = 6.5 + R(i, 5) * 2.5; g.ell(x + 0.5, y + 1.4, r, r * 0.56, mix(S.floor[2], '#7a5fa8', 0.2)).ell(x, y, r, r * 0.54, S.stone[1]).ell(x - 1.5, y - 1, r * 0.6, r * 0.26, S.stone[0]).ell(x + r * 0.4, y + r * 0.25, r * 0.4, r * 0.16, S.stone[2]); }
   // little things growing on the ground
-  for (let i = 0; i < 56; i++) { const x = 14 + R(i, 11) * 180 | 0, y = 46 + R(i, 12) * 108 | 0, k = i % 4; if (k === 0) { const c = S.dot; g.set(x - 1, y, c[1]).set(x + 1, y, c[1]).set(x, y - 1, c[0]).set(x, y + 1, c[2]).set(x, y, '#ffffff'); } else if (k === 1) g.line(x, y, x - 1, y - 2, S.tuft[1]).line(x + 1, y, x + 1, y - 3, S.tuft[2]).line(x + 2, y, x + 4, y - 2, S.tuft[1]); else if (k === 2) g.rect(x, y, 3, 1, S.floor[2]).rect(x + 1, y + 1, 3, 1, S.floor[2]); else g.rect(x, y, 2, 1, mix(S.floor[0], '#ffffff', 0.6)); }
+  for (let i = 0; i < PW * PH / 630; i++) { const x = 14 + R(i, 11) * (PW - 30) | 0, y = 46 + R(i, 12) * (PH - 60) | 0, k = i % 4; if (k === 0) { const c = S.dot; g.set(x - 1, y, c[1]).set(x + 1, y, c[1]).set(x, y - 1, c[0]).set(x, y + 1, c[2]).set(x, y, '#ffffff'); } else if (k === 1) g.line(x, y, x - 1, y - 2, S.tuft[1]).line(x + 1, y, x + 1, y - 3, S.tuft[2]).line(x + 2, y, x + 4, y - 2, S.tuft[1]); else if (k === 2) g.rect(x, y, 3, 1, S.floor[2]).rect(x + 1, y + 1, 3, 1, S.floor[2]); else g.rect(x, y, 2, 1, mix(S.floor[0], '#ffffff', 0.6)); }
   const out = newCanvas(PW, PH), cx = out.getContext('2d'); cx.drawImage(g.canvas(), 0, 0);
   // round door with a warm glow
-  cx.drawImage(prop(36, 38, q => { part(q, [[3, 37], [3, 16], [9, 5], [18, 1], [27, 5], [33, 16], [33, 37]], C.gold[1], z => z.rect(26, 0, 10, 38, C.gold[2]).line(6, 12, 13, 4, C.gold[0], 2)); part(q, [[7, 38], [7, 17], [12, 8], [18, 5], [24, 8], [29, 17], [29, 38]], C.tan[1], z => { for (const x of [12, 18, 24]) z.rect(x, 4, 1, 36, C.tan[2]); z.curve([[6, 38], [6, 12], [12, 6], [10, 20], [10, 38]], C.tan[0]); }); part(q, [18, 16, 5, 5], C.gold[0], z => z.rect(17, 10, 2, 12, C.tan[2]).rect(12, 15, 12, 2, C.tan[2])); q.ell(25, 27, 1.6, 1.6, C.gold[0]); }), 87, 2);
+  cx.drawImage(prop(36, 38, q => { part(q, [[3, 37], [3, 16], [9, 5], [18, 1], [27, 5], [33, 16], [33, 37]], C.gold[1], z => z.rect(26, 0, 10, 38, C.gold[2]).line(6, 12, 13, 4, C.gold[0], 2)); part(q, [[7, 38], [7, 17], [12, 8], [18, 5], [24, 8], [29, 17], [29, 38]], C.tan[1], z => { for (const x of [12, 18, 24]) z.rect(x, 4, 1, 36, C.tan[2]); z.curve([[6, 38], [6, 12], [12, 6], [10, 20], [10, 38]], C.tan[0]); }); part(q, [18, 16, 5, 5], C.gold[0], z => z.rect(17, 10, 2, 12, C.tan[2]).rect(12, 15, 12, 2, C.tan[2])); q.ell(25, 27, 1.6, 1.6, C.gold[0]); }), (PW >> 1) - 18, 2);
   // border clumps: cloud, leaf, snow or storm
   const clump = [0, 1, 2].map(k => prop(34, 26, q => { const T = S.tuft, L = [[9, 16, 8, 7], [24, 16, 9, 7.5], [16, 11 - k, 9, 8], [17, 19, 12, 5.5]]; for (const [x, y, a, b] of L) part(q, [x, y, a, b], T[1], z => z.ell(x + 1.5, y + b * 0.7, a * 1.1, b * 0.65, T[2]).ell(x - a * 0.3, y - b * 0.45, a * 0.45, b * 0.3, T[0])); if (n === 1) for (const [x, y] of [[6, 12], [13, 5], [22, 9], [27, 14]]) q.line(x, y, x + 3, y + 2, T[0]).line(x + 1, y + 4, x + 4, y + 5, T[2]); if (k < 2) bloom(q, k ? 23 : 11, k ? 13 : 10, S.dot, n === 2 || n === 5 ? 1 : 1.7); if (k === 2) q.rect(12, 8, 2, 1, '#ffffff').rect(24, 12, 2, 1, '#ffffff'); }));
   const cl = (x, y, i) => cx.drawImage(clump[i % 3], Math.round(x - 17), Math.round(y - 20));
-  for (let i = 0, x = -2; x < PW + 10; x += 15, i++) if (Math.abs(x - 105) > 22) cl(x, 14 + R(i, 7) * 5, i);
+  for (let i = 0, x = -2; x < PW + 10; x += 15, i++) if (Math.abs(x - (PW >> 1)) > 22) cl(x, 14 + R(i, 7) * 5, i);
   const sides = []; for (let y = 30, i = 0; y < PH; y += 13, i++) sides.push([-1 + R(i, 8) * 5, y, i], [PW + 1 - R(i, 9) * 5, y + 5, i + 1]); sides.forEach(a => cl(...a));
   // props and friends, back to front
   const put2 = (c, x, y, foot) => { cx.fillStyle = 'rgba(86,52,128,.24)'; const r = Math.min(20, c.width * 0.3); for (let j = -3; j <= 3; j++) { const w = Math.round(r * Math.sqrt(1 - j * j / 12.25)); cx.fillRect(Math.round(x - w), Math.round(y + j), w * 2, 1); } cx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height + foot)); };
   const heroes = { carrie, mochi, purrin, kuma };
-  [...S.props.map(([k, x, y]) => [PROPS[k](), x, y, 4]), ...S.who.map(([k, x, y]) => heroes[k] ? [make(64, 68, heroes[k], 1, 0, 'open'), x + 4, y, 7] : k === 'algo' ? [make(72, 72, algo, 0, 0), x, y, 5] : [make(48, 48, eval(k), 0, 0), x, y, k === 'batty' ? 10 : 5])].sort((a, b) => a[2] - b[2]).forEach(a => put2(...a));
+  [...S.props.map(([k, x, y, foot = 4]) => [PROPS[k](), x, y, foot]), ...S.who.map(([k, x, y]) => heroes[k] ? [make(64, 68, heroes[k], 1, 0, 'open'), x + 4, y, 7] : k === 'algo' ? [make(72, 72, algo, 0, 0), x, y, 5] : [make(48, 48, eval(k), 0, 0), x, y, k === 'batty' ? 10 : 5])].sort((a, b) => a[2] - b[2]).forEach(a => put2(...a));
   for (let i = 0, x = -3; x < PW + 10; x += 14, i++) cl(x, PH + 9 - R(i, 6) * 4, i + 1);
   return out;
 }

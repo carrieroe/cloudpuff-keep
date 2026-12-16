@@ -25,13 +25,19 @@ function lay(g, src, dx, dy) { for (let y = 0; y < src.h; y++) for (let x = 0; x
 // painterly finish: neighbouring tones melt into each other by one pixel, then every edge gets a deeper, warmer shade of the colour it touches. Never black
 const soft = c => { const [r, g, b] = rgb(c); const m = mix(mix("#" + [r, g, b].map(v => Math.round(v * 0.58).toString(16).padStart(2, "0")).join(""), "#7a3f86", 0.24), c, 0.12); return m; };
 const gap = (a, b) => { const p = rgb(a), q = rgb(b); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); };
+// brushwork: soft dabs of warm light and lilac shadow drift across every colour; whites and ink stay clean so eyes keep their sparkle
+function dab(g) {
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const c = g.get(x, y); if (!c) continue; const [r, q, b] = rgb(c), l = r + q + b; if (l < 190) continue; if (l > 745) { if (g.get(x - 2, y) && g.get(x + 2, y) && g.get(x, y + 2) && l === 765 && rgb(g.get(x, y + 2))[0] > 150) g.set(x, y, mix(c, "#ffe9dc", 0.3)); continue; }
+    const v = noise(x / 5.5, y / 3.2, 3) * 0.7 + noise(x / 2.3, y / 1.8, 8) * 0.3; if (v > 0.6) g.set(x, y, mix(c, "#ffe6b8", 0.17)); else if (v < 0.4) g.set(x, y, mix(c, r > b + 30 ? "#d45fa8" : "#a48ff5", 0.17)); }
+  return g;
+}
 function melt(g) {
   const s = g.d.slice(), at = (x, y) => y < g.h && x < g.w ? s[y * g.w + x] : null;
   for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const c = at(x, y), d = at(x, y + 1); if (c && d && c !== d && at(x, y + 2) === d && gap(c, d) > 20 && gap(c, d) < 190 && (at(x - 1, y) === c || at(x + 1, y) === c)) g.set(x, y, mix(c, d, 0.5)); }
   return g;
 }
-function rim(g, keep) {
-  melt(g); const add = [], lum = q => { const r = rgb(q); return r[0] + r[1] + r[2]; };
+function rim(g, clean) {
+  melt(g); if (!clean) dab(g); const add = [], lum = q => { const r = rgb(q); return r[0] + r[1] + r[2]; };
   for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (!g.get(x, y)) { const n = [g.get(x - 1, y), g.get(x + 1, y), g.get(x, y - 1), g.get(x, y + 1)].filter(Boolean); if (n.length) add.push([x, y, soft(n.sort((a, b) => lum(a) - lum(b))[0])]); }
   for (const [x, y, c] of add) g.set(x, y, c); return g;
 }
@@ -167,3 +173,5 @@ Pix.prototype.poly = function (p, c) {
   }
   return this;
 };
+const _h = (x, y, s) => { let n = Math.imul(x + s * 131, 374761393) + Math.imul(y + s * 57, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+const noise = (x, y, s) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), L = (p, q, t) => p + (q - p) * t; return L(L(_h(X, Y, s), _h(X + 1, Y, s), u), L(_h(X, Y + 1, s), _h(X + 1, Y + 1, s), u), v); };
