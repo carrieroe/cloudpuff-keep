@@ -4,9 +4,9 @@ A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, clear th
 
 ## Play
 
-**Windows:** download `CloudpuffKeep.exe` from the [latest release](https://git.timfalken.com/carrierodriguez/cloudpuff-keep/-/releases) and double-click it. There is nothing to install. The app is not code-signed, so Windows may show "Windows protected your PC" the first time. Only continue (More info, then Run anyway) if you got it from that page.
+**Windows:** download `CloudpuffKeep.exe` from the latest release on [BlueGit](https://git.timfalken.com/carrierodriguez/cloudpuff-keep/-/releases) or [GitHub](https://github.com/carrieroe/cloudpuff-keep/releases/latest) and double-click it. There is nothing to install. The app is not code-signed, so Windows may show "Windows protected your PC" the first time. Only continue (More info, then Run anyway) if you got it from one of those pages.
 
-**Linux:** download `cloudpuff-keep-linux.tar.gz` from the same page, unpack it and run `./cloudpuff-keep`. It uses Chromium, Chrome, Edge or Brave for its own window, or your default browser if none of those is installed.
+**Linux:** download `cloudpuff-keep-linux.tar.gz` from the same place, unpack it and run `./cloudpuff-keep`. It uses Chromium, Chrome, Edge or Brave for its own window, or your default browser if none of those is installed.
 
 **Any computer:** download the project and open `index.html` in a browser.
 
@@ -45,15 +45,16 @@ Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is sy
 | `tools/serve.pl` | Optional local test server (needs Perl) |
 | `tools/windows/` | Windows app: launcher, icon and build scripts (`build.ps1` on Windows, `build.sh` on Linux) |
 | `tools/linux/` | Linux package: launcher and build script |
-| `blue-ci-cd.yml` | Builds both packages and publishes a release |
+| `blue-ci-cd.yml`, `.github/workflows/release.yml` | Build both packages and publish a release, on BlueGit and GitHub |
 
 ## Releasing a new version
 
-Push a version tag, and BlueGit builds both packages and publishes the release:
+Push a version tag. BlueGit and GitHub each build both packages and publish a release:
 
 ```
 git tag v1.2.3
-git push origin v1.2.3
+git push origin v1.2.3     # BlueGit
+git push github v1.2.3     # GitHub, if you have it as a second remote
 ```
 
 ## About the Windows app
