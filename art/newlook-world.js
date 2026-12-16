@@ -53,6 +53,7 @@ drawWorld = function () {
   const L = G.L, sh = G.state === 'pause' ? 0 : G.shake * 0.45, vx = G.vx = snap(G.cam.x - VW / 2 + rnd(-sh, sh)), vy = G.vy = snap(G.cam.y - VH / 2 + rnd(-sh, sh));
   cx.fillStyle = THEMES[G.floor].bg; cx.fillRect(0, 0, VW, VH);
   cx.save(); cx.translate(-vx, -vy);
+  beginLight(L);
   const ax = Math.max(0, Math.floor(vx)), ay = Math.max(0, Math.floor(vy)), aw = Math.min(L.img.width - ax, Math.ceil(VW) + 2), ah = Math.min(L.img.height - ay, Math.ceil(VH) + 2);
   if (L.look !== undefined) drawPlaces(L, vx, vy);
   else if (aw > 0 && ah > 0) cx.drawImage(L.img, ax, ay, aw, ah, ax, ay, aw, ah);
@@ -73,6 +74,7 @@ drawWorld = function () {
   for (const e of G.foes) list.push([e.y, drawFoe, e]);
   list.push([G.p.y, drawPlayer]);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f, o]) => f(o));
+  LIT.on = false; applyLight(L); drawDust(L);
 
   // sky covers everything not discovered yet
   const cover = (x, y, w, h, a) => {
@@ -85,6 +87,7 @@ drawWorld = function () {
 
   for (const b of G.pb) if (on(b.x, b.y, 12)) center(b.img, b.x, b.y, b.rot);
   for (const b of G.eb) if (on(b.x, b.y, 14)) center(b.img, b.x, b.y);
+  applyGlow(L);
   for (const f of G.fx) drawFx(f);
   if (G.state === 'play' && G.near) drawPrompt(G.near);
   cx.restore();

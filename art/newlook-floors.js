@@ -84,9 +84,10 @@ const SCENES = [
 ];
 const _decor = [];
 function decorOf(n) {
-  if (_decor[n]) return _decor[n]; const s = SCENES[n](), t = LOOKS[n], gate = gate5(t.gate).canvas(); gate.art = true;
+  if (_decor[n]) return _decor[n]; const s = SCENES[n](), W = '#ffd890'; [[[0, [[37, 37]]]], [[0, [[22, 61], [63, 61]]]], [[0, [[28, 66], [60, 66]], 1], [1, [[17, 21]], 2], [3, [[21, 24]]]], [[0, [[42, 48]]]], [[0, [[25, 55], [71, 55]]], [2, [[20, 23], [38, 27]], 2]], [[0, [[14, 52], [82, 52]]], [1, [[22, 55]]], [2, [[24, 28]], 1, '#9cf0ff'], [3, [[17, 18]], 1, '#b8ecff'], [4, [[22, 55]]]]][n].forEach(([i, at, big = 1, c = W]) => { (i ? s.wall[i - 1] : s.start).glow = at.map(([x, y]) => [x, y, 46 + big * 14, c]); }); const t = LOOKS[n], gate = gate5(t.gate).canvas(); gate.art = true;
   // what lies beyond: a wide soft pattern that wraps around
-  const b = new Buf(560, 420), list = [], [base, ...K] = t.sky; b.d.fill(u32(base));
+  const b = new Buf(560, 420), list = [], [base, ...K] = t.sky; if (t.waves) b.d.fill(u32(base)); // elsewhere the painted backdrop shows between the clouds
+ 
   if (t.waves) for (let i = 0; i < 260; i++) { const x = Math.floor(hash(i, 1) * 560), y = Math.floor(hash(i, 2) * 420), w = 8 + Math.floor(hash(i, 3) * 26), c = u32(K[1 + i % 4]); b.rect(x, y, w, 2, c, 1); b.rect(x + 3, y - 1, w - 8, 1, c, 1); b.rect(x + w, y + 1, 4, 1, c, 1); }
   else { for (let i = 0; i < 26; i++) { const x = hash(i, 1) * 560, y = hash(i, 2) * 420, r = 16 + hash(i, 3) * 16; for (let j = -2; j < 3; j++) list.push([x + j * r * 0.85, y - (2 - Math.abs(j)) * r * 0.3, r * (1 - Math.abs(j) * 0.22)]); } puffs(b, list, PUFF_SKY, K, true); }
   for (let i = 0; i < (t.stars ? 120 : 40); i++) { const x = Math.floor(hash(i, 5) * 560), y = Math.floor(hash(i, 6) * 420), c = u32(K[4]); b.put(x, y, c); if (i % 4 === 0) { b.put(x + 1, y, c, 1); b.put(x - 1, y, c, 1); b.put(x, y + 1, c, 1); b.put(x, y - 1, c, 1); } }
@@ -129,8 +130,9 @@ function paintPlace(L, o, isRoom) {
   const dabs = (list, [a, c], flower) => { for (const [x, y, r] of list) for (let i = 0; i < 5; i++) { const t = hash(Math.round(x), Math.round(y), i) * TAU, X = Math.round(x + Math.cos(t) * r * 0.55), Y = Math.round(y - 3 + Math.sin(t) * r * 0.45), k = u32(i % 2 ? a : c); b.rect(X, Y, 3, 1, k); b.put(X - 1, Y + 1, k); b.put(X + 3, Y + 1, k); if (flower && i === 4 && hash(Math.round(x), 4, 4) < 0.3) b.stamp(Q.dabs[1], X, Y); } };
   puffs(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); puffs(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); puffs(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
   // things growing along the back wall
+  o.glows = [];
   if (isRoom) {
-    const set = (q, tx) => { let h = q.h; while (h && !q.d.slice((h - 1) * q.w, h * q.w).some(Boolean)) h--; b.stamp(q, px(tx * TS) - q.w / 2, py(o.y * TS) - h + 3); }, open = o.doors.some(d => d[2] && d[1] < o.y);
+    const set = (q, tx) => { let h = q.h; while (h && !q.d.slice((h - 1) * q.w, h * q.w).some(Boolean)) h--; b.stamp(q, px(tx * TS) - q.w / 2, py(o.y * TS) - h + 3); for (const [gx, gy, r, c] of q.glow || []) o.glows.push([tx * TS + (gx - q.w / 2) / D, o.y * TS + (gy - h + 3) / D, r, c, o.glows.length]); }, open = o.doors.some(d => d[2] && d[1] < o.y);
     if (o.type === 'start' && !open) set(Q.start, o.mx + 0.5);
     for (let x = o.x + 2; x < o.x + o.w - 2; x += 5) { const h = hash(x, o.y, 12); if (Math.abs(x - o.mx) < 5 && (open || o.type === 'start')) continue; const q = Q.wall[Math.floor(h / 0.75 * Q.wall.length)]; if (q) set(q, x); }
   }
@@ -139,8 +141,7 @@ function paintPlace(L, o, isRoom) {
 function placeFor(L, o, isRoom) { if (!o.pic || o.pic.a !== artA()) o.pic = paintPlace(L, o, isRoom); return o.pic; }
 paintFloor = function (map, W, H, floor) { decorOf(floor); const c = newCanvas(1, 1); return { img: c, sky: c, look: floor, beat: 0 }; };
 function drawPlaces(L, vx, vy) {
-  const k = artK(), sky = decorOf(L.look).sky, w = sky.width * k, h = sky.height * k, ox = snap(vx * 0.6), oy = snap(vy * 0.6);
-  for (let y = oy + Math.floor((vy - oy) / h) * h; y < vy + VH; y += h) for (let x = ox + Math.floor((vx - ox) / w) * w; x < vx + VW; x += w) cx.drawImage(sky, x, y, w, h);
+  const k = artK(); drawSkybox(L, vx, vy);
   const put = (o, isRoom, a) => { if (a <= 0) return; const p = placeFor(L, o, isRoom), pw = p.c.width * k, ph = p.c.height * k; if (p.x > vx + VW || p.x + pw < vx || p.y > vy + VH || p.y + ph < vy) return; cx.globalAlpha = a; cx.drawImage(p.c, p.x, p.y, pw, ph); cx.globalAlpha = 1; };
   for (const q of L.halls) put(q, false, 1 - Math.min(q.a.fade, q.b.fade)); for (const r of L.rooms) put(r, true, 1 - r.fade);
   const next = L.rooms.find(r => !r.pic); if (next && Math.floor(G.t * 8) !== L.painted) { L.painted = Math.floor(G.t * 8); placeFor(L, next, true); } // paint rooms ahead of time, a few per second
