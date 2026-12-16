@@ -254,7 +254,7 @@ const newDrawCursor = function () {
   const over = !play && (q => q && q.w * q.h < VW * VH * 0.25)(btns.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)), beat = over ? now % 420 < 210 : now % 1300 > 1000;
   const n = poke ? 2 : beat ? 1 : 0, away = poke ? -1 : over && beat ? 2 : 0; // the hand leans back, then taps
   if (play) { const r = 5 + Math.min(4, G.p.kick); for (const [c, o] of [[INK, 1], ['#ffffff', 0]]) { cx.fillStyle = c; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) cx.fillRect(snap(x + a - 1 - o / 2), snap(y + b - 1 - o / 2), 2 + o, 2 + o); } } // four aiming dots still open up with the kick of each shot
-  if (since < 260) { const q = since / 260, r = (5 + q * 8) * k; cx.fillStyle = '#ffe27a'; cx.globalAlpha = 1 - q; for (let i = 0; i < 5; i++) { const a = Math.PI * (0.75 + i * 0.25) - 0.25 * Math.PI; cx.fillRect(snap(x + Math.cos(a) * r), snap(y + Math.sin(a) * r), 2 * k, 2 * k); } cx.globalAlpha = 1; } // little sparks on a click
+  if (since < 260) { const q = since / 260, r = (7 + q * 9) * k, d = q < 0.6 ? 3 : 2; for (let i = 0; i < 5; i++) { const a = Math.PI * (0.65 + i * 0.3), X = snap(x + Math.cos(a) * r - 1.5 * k), Y = snap(y + Math.sin(a) * r - 1.5 * k); cx.fillStyle = '#e0689c'; cx.fillRect(X - k, Y - k, (d + 2) * k, (d + 2) * k); cx.fillStyle = '#ffe27a'; cx.fillRect(X, Y, d * k, d * k); } } // little sparks on a click
   cx.drawImage(HAND.f[n], snap(x - (HAND.tip[0] - away) * k), snap(y - (HAND.tip[1] - away) * k), 34 * k, 34 * k);
 };
 
