@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, new shapes</title>
+<style>body{margin:0;background:#f7ecdf}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas><script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script src="v2.js"></script><script src="v5.js"></script><script src="v5-cellar.js"></script><script src="v6.js"></script>
+<script>
+const x = document.getElementById('c').getContext('2d'); x.canvas.width = 1200; x.canvas.height = 1480; x.imageSmoothingEnabled = false; x.fillStyle = '#f7ecdf'; x.fillRect(0, 0, 1200, 1480);
+const z = (p, X, Y, m) => x.drawImage(p.canvas(), X, Y, p.w * m, p.h * m);
+const line = (ks, base, m) => { const q = new Pix(1200 / m, 70); ks.forEach((k, i) => stamp5(q, spr5(k), Math.round((i + 0.5) * q.w / ks.length), 67, '#e2cfe0', k === 'batty' ? 6 : 0)); z(q, 0, base - 70 * m, m); };
+line(['carrie', 'mochi', 'purrin', 'kuma'], 364, 5); line(['gummy', 'onigiri', 'shroom', 'batty', 'chick'], 626, 4);
+const g = cellar5(); [['batty', 212, 112, 8], ['onigiri', 60, 112], ['carrie', 118, 138], ['shroom', 256, 142], ['mochi', 78, 182], ['chick', 190, 160], ['gummy', 224, 190]].forEach(([k, X, Y, l]) => stamp5(g, spr5(k), X, Y, '#6cacb4', l || 0)); z(g, 0, 640, 4);
+</script></html>
