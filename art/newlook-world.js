@@ -261,26 +261,25 @@ const _update = update; update = function (dt) {
   for (let i = 0; i < n; i++) if (H['Digit' + (i + 1)]) return startMode(i);
   if (H.Escape) closeModes(); else if (go) startMode(modeAt);
 };
-// The mouse pointer: a little mitten that points with one finger. It wiggles at rest, taps over anything clickable and pokes on a click.
-const HAND = { at: -1e9, tip: [3, 6] };
+// The mouse pointer: a puffy white glove with one finger out. The finger wags over anything clickable and pokes on a click.
+const HAND = { at: -1e9, tip: [4, 1] };
 addEventListener('pointerdown', () => { HAND.at = performance.now(); });
-function buildHand(reach, curl) { // reach = how far the pointing finger is pulled in, curl = how tightly the rest of the hand closes
-  const b = new Buf(34, 34), C = [18, 18], line = '#48306c', skin = ['#fff6ea', '#ffdccc', '#f0a4b8'], at = (d, p) => [C[0] - d * 0.707 + p * 0.707, C[1] - d * 0.707 - p * 0.707];
-  const bean = ([x0, y0], [x1, y1], r, [hi, mid, lo]) => { for (const [c, g, o] of [[line, 1, 0], [lo, 0, 0], [mid, -0.5, -0.5], [hi, -1.5, -0.9]]) for (let i = 0; i <= 12; i++) { const t = i / 12; if (r + g > 0.5) b.ell(x0 + (x1 - x0) * t + o + 0.5, y0 + (y1 - y0) * t + o + 0.5, r + g, r + g, u32(c)); } };
-  bean(at(-8.5, -4.5), at(-8.5, 4.5), 3.2, ['#b8b0ff', '#8c84f4', '#6458cc']); // cuff
-  bean(at(-2, -1.5), at(0.5, 1.5), 6, skin);
-  bean(at(2.5 - curl, 7.4), at(0, 7), 2.3, skin); bean(at(4.6 - curl, 4.9), at(1, 4.5), 2.5, skin); bean(at(6 - curl, 1.8), at(2, 1.5), 2.6, skin);
-  bean(at(16 - reach, -2), at(3, -2), 3, skin); bean(at(4.5 - curl, -6.2), at(-2, -5.2), 2.2, skin);
-  const [sx, sy] = at(-8.5, 0).map(Math.round); b.rect(sx - 1, sy, 3, 1, u32('#ffe27a')); b.rect(sx, sy - 1, 1, 3, u32('#ffe27a')); return b.done();
+function buildHand(down) { // down: the pointing finger is lowered
+  const b = new Buf(36, 38), bean = (x0, y0, x1, y1, r) => [x0, y0, x1, y1, r], run = (list, g, dx, dy, c) => { for (const [x0, y0, x1, y1, r] of list) for (let i = 0; i <= 14; i++) if (r + g > 0.5) b.ell(x0 + (x1 - x0) * i / 14 + dx + 1, y0 + (y1 - y0) * i / 14 + dy + 1, r + g, r + g, u32(c)); };
+  const finger = down ? bean(3.5, 9, 12, 14, 3.3) : bean(4.5, 4.2, 10.5, 14.5, 3.3), hand = [finger, bean(3.6, 18.6, 11, 20, 2.9), bean(14, 14.5, 21, 15.5, 7), bean(13, 10, 13, 10, 3.3), bean(17.6, 9.2, 17.6, 9.2, 3.3), bean(22.4, 10.4, 22.4, 10.4, 3.3), bean(15, 18, 21, 22, 5.6)], cuff = [bean(16.5, 27, 26.5, 21.5, 4.3)];
+  run([...hand, ...cuff], 1.1, 0, 0, '#4c1c78'); run([bean(19.2, 28.2, 26.2, 24, 2.3)], 1.7, 0, 0, '#4c1c78'); run(hand, 0, 0, 0, '#d8a4f4'); run(hand, -0.7, 0.5, -0.6, '#ece0fa'); run(hand, -1.3, 0.9, -0.9, '#ffffff');
+  for (const [x, y] of [[16, 8], [20.6, 8.4]]) b.rect(Math.round(x), Math.round(y), 1, 4, u32('#d4c8ee')); // soft creases between the curled fingers
+  const C = u32('#d4c8ee'); for (let i = 0; i < 5; i++) b.put(9 + i, 18 - (i >> 2), C);
+  run(cuff, 0.5, -0.2, -0.4, '#b8a8dc'); run(cuff, 0, 0, 0, '#e4dcf4'); run(cuff, -1.2, -0.6, -1, '#ffffff'); run([bean(19.2, 28.2, 26.2, 24, 2.3)], 0.6, 0, 0, '#ffffff'); run([bean(19.2, 28.2, 26.2, 24, 2.3)], 0, 0, 0, '#8c7cc0'); run([bean(20, 28.4, 26, 24.8, 1.5)], 0, 0, 0, '#b0a4dc'); return b.done();
 }
 const newDrawCursor = function () {
   if (In.touch) return; const now = performance.now(), k = artK(), x = In.mx, y = In.my, play = G.state === 'play', since = now - HAND.at, poke = since < 150 || (In.down && now % 180 < 100);
-  if (!HAND.f) HAND.f = [buildHand(0, 0), buildHand(1.6, 0.4), buildHand(4, 1.4)];
-  const over = !play && (q => q && q.w * q.h < VW * VH * 0.25)(btns.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)), beat = over ? now % 420 < 210 : now % 1300 > 1000;
-  const n = poke ? 2 : beat ? 1 : 0, away = poke ? -1 : over && beat ? 2 : 0; // the hand leans back, then taps
+  if (!HAND.f) HAND.f = [buildHand(false), buildHand(true)];
+  const over = !play && (q => q && q.w * q.h < VW * VH * 0.25)(btns.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h)), wag = play ? false : poke || (over ? now % 500 < 250 : now % 2400 > 2100);
+  const away = poke ? -1 : 0; // in a fight the finger stays put, so the aim is always exactly at its tip
   if (play) { const r = 5 + Math.min(4, G.p.kick); for (const [c, o] of [[INK, 1], ['#ffffff', 0]]) { cx.fillStyle = c; for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) cx.fillRect(snap(x + a - 1 - o / 2), snap(y + b - 1 - o / 2), 2 + o, 2 + o); } } // four aiming dots still open up with the kick of each shot
   if (since < 260) { const q = since / 260, r = (7 + q * 9) * k, d = q < 0.6 ? 3 : 2; for (let i = 0; i < 5; i++) { const a = Math.PI * (0.65 + i * 0.3), X = snap(x + Math.cos(a) * r - 1.5 * k), Y = snap(y + Math.sin(a) * r - 1.5 * k); cx.fillStyle = '#e0689c'; cx.fillRect(X - k, Y - k, (d + 2) * k, (d + 2) * k); cx.fillStyle = '#ffe27a'; cx.fillRect(X, Y, d * k, d * k); } } // little sparks on a click
-  cx.drawImage(HAND.f[n], snap(x - (HAND.tip[0] - away) * k), snap(y - (HAND.tip[1] - away) * k), 34 * k, 34 * k);
+  cx.drawImage(HAND.f[+wag], snap(x - (HAND.tip[0] - away) * k), snap(y - (HAND.tip[1] - away) * k), 36 * k, 38 * k);
 };
 
 // --- start-up ----------------------------------------------------------------------------------------------
