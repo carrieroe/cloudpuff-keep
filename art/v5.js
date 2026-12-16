@@ -2,31 +2,35 @@
 // Fifth pass, pixel art again. One pixel grid, hard edges, no blending: every form is painted in three to five flat patches whose hue
 // drifts (yellow to coral to magenta), with a one pixel line in a deeper shade of its own colour. Uses rows() from v2.js.
 const M5 = (g, f) => { const m = new Pix(g.w, g.h); f(m); return m; };
-const R5 = (cx, cy, rx, ry, p = 2.4) => m => { for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (Math.abs((x + 0.5 - cx) / rx) ** p + Math.abs((y + 0.5 - cy) / ry) ** p <= 1) m.set(x, y, 1); };
+const R5 = (cx, cy, rx, ry, p = 2.4) => m => { for (let y = Math.max(0, Math.floor(cy - ry)); y < m.h && y <= cy + ry; y++) { const v = Math.abs((y + 0.5 - cy) / ry) ** p; if (v <= 1) for (let x = Math.max(0, Math.floor(cx - rx)); x < m.w && x <= cx + rx; x++) if (Math.abs((x + 0.5 - cx) / rx) ** p + v <= 1) m.d[y * m.w + x] = 1; } };
 const C5 = pts => m => m.curve(pts, 1);
 
 // no stray single pixels: a pixel with fewer than two like neighbours takes the colour around it
-function tidy(t, n) {
+function tidy(t, n, x0 = 0, x1 = t.w - 1, y0 = 0, y1 = t.h - 1) {
+  const w = t.w, h = t.h, nb = [null, null, null, null];
   while (n--) {
-    const s = t.d.slice(), at = (x, y) => x >= 0 && y >= 0 && x < t.w && y < t.h ? s[y * t.w + x] : null;
-    for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) {
-      const c = at(x, y); if (!c) continue;
-      const nb = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].filter(Boolean), count = k => nb.filter(v => v === k).length;
-      if (count(c) < 2 && nb.length) t.d[y * t.w + x] = nb.sort((a, b) => count(b) - count(a))[0];
+    const s = t.d.slice();
+    for (let y = y0; y <= y1; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) {
+      const c = s[i]; if (!c) continue;
+      const a = x + 1 < w ? s[i + 1] : null, b = x ? s[i - 1] : null, d = y + 1 < h ? s[i + w] : null, e = y ? s[i - w] : null;
+      if ((a === c) + (b === c) + (d === c) + (e === c) > 1) continue;
+      let best = null, most = 0; nb[0] = a; nb[1] = b; nb[2] = d; nb[3] = e;
+      for (const k of nb) if (k) { const m = (a === k) + (b === k) + (d === k) + (e === k); if (m > most) { most = m; best = k; } }
+      if (best) t.d[i] = best;
     }
   }
 }
 
 // paint one form: ramp runs light to deep, cuts say where each patch ends, light falls from the upper left
 function form(g, shape, ramp, line, o = {}) {
-  const m = M5(g, shape), t = new Pix(g.w, g.h); let x0 = 999, x1 = 0, y0 = 999, y1 = 0;
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.get(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const m = M5(g, shape), t = new Pix(g.w, g.h), W = g.w, H = g.h, M = m.d, D = t.d; let x0 = 999, x1 = 0, y0 = 999, y1 = 0;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (M[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2, cuts = o.cuts || [-0.62, 0.3, 0.74, 1.05], sd = o.seed || 0;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y)) {
-    const u = (x + 0.5 - cx) / rx * (o.flip ? -1 : 1), v = (y + 0.5 - cy) / ry, w = (Math.hypot(u + 0.3, v + 0.5) * 1.25 - 1.05) * 0.72 + (v * 0.82 + u * 0.42) * 0.28 + Math.sin(u * 4.1 + sd) * 0.05 + Math.sin(v * 5.3 - u * 2.2 + sd * 2) * 0.05;
-    let i = 0; while (i < ramp.length - 1 && w > cuts[i]) i++; t.set(x, y, ramp[i]);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (M[y * W + x]) {
+    const u = (x + 0.5 - cx) / rx * (o.flip ? -1 : 1), v = (y + 0.5 - cy) / ry, w = (Math.sqrt((u + 0.3) * (u + 0.3) + (v + 0.5) * (v + 0.5)) * 1.25 - 1.05) * 0.72 + (v * 0.82 + u * 0.42) * 0.28 + Math.sin(u * 4.1 + sd) * 0.05 + Math.sin(v * 5.3 - u * 2.2 + sd * 2) * 0.05;
+    let i = 0; while (i < ramp.length - 1 && w > cuts[i]) i++; D[y * W + x] = ramp[i];
   }
-  tidy(t, 2);
+  if (x1 >= x0) tidy(t, 2, x0, x1, y0, y1);
   if (o.on) o.on(t);
   if (line) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y) && (!m.get(x - 1, y) || !m.get(x + 1, y) || !m.get(x, y - 1) || !m.get(x, y + 1))) t.set(x, y, line);
   for (let i = 0; i < t.d.length; i++) if (t.d[i] && m.d[i]) g.d[i] = t.d[i];

@@ -17,8 +17,8 @@ const RIG = {
   chick: { eyes: [20, 31, 19, 4], hip: 43, legs: [[17, 23], [25, 32]] },
 };
 function pose(k, f, mood) {
-  const [w, h, draw] = V5[k], R = RIG[k], src = new Pix(w, h), g = new Pix(w, h + 3), top = 3; draw(src);
-  if (mood) {
+  const [w, h, draw] = V5[k], R = RIG[k], src = new Pix(w, h), g = new Pix(w, h + 3), top = 3; V5.fr = f; V5.mood = mood; draw(src); V5.fr = 0; V5.mood = null;
+  if (mood && R.eyes) {
     const [x1, x2, y, n] = R.eyes, ink = src.get(x1, y + 1);
     for (const [x, s] of [[x1, 1], [x2, -1]]) {
       const skin = src.get(s > 0 ? x - 1 : x + 2, y + 1); src.rect(x, y, 2, n, skin);
@@ -30,19 +30,28 @@ function pose(k, f, mood) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let sx = x, sy = y;
     if (R.wing) { const d = Math.abs(x + 0.5 - w / 2) - R.wing; if (d > 0) sy = y - Math.round([0, -3, 0, 3][f] * Math.min(1, d / 14)); }
+    if (R.squash) { const s = [0, 1, h > 80 ? 2 : 1, 1][f]; if (y < s) continue; sy = y < R.squash + s ? y - s : y; } // the body sinks a little onto its base
     const c = sy < h ? src.get(sx, sy) : null; if (!c) continue;
     g.set(x, y + top, c);
   }
-  if (R.hip && f % 2) { // one foot up and forward, everything above the hips a pixel higher
+  if (R.legs && f % 2) { // one foot up and forward, everything above the hips a pixel higher
     const [a, b] = R.legs[f === 1 ? 0 : 1];
     for (let y = R.hip; y < h; y++) for (let x = a; x <= b + 1; x++) g.set(x, y + top, null);
     for (let y = R.hip; y < h; y++) for (let x = a; x <= b; x++) { const c = src.get(x, y); if (c) g.set(x + 1, y + top - 2, c); }
     for (let y = 0; y < R.hip; y++) for (let x = 0; x < w; x++) { const c = src.get(x, y), q = src.get(x, y + 1); if (y + 1 < R.hip) g.set(x, y + top - 1, c); else { g.set(x, y + top - 1, c); if (c) g.set(x, y + top, c); } if (!c && q === null && y + 1 < R.hip) g.set(x, y + top, null); }
     for (let x = 0; x < w; x++) if (src.get(x, 0)) g.set(x, top - 1, src.get(x, 0));
   }
-  const c = g.canvas(); c.art = true; const first = g.d.findIndex(Boolean); c.tall = h + 3 - Math.floor(first / w); return c;
+  const c = g.canvas(); c.art = true; const first = g.d.findIndex(Boolean), row = Math.floor(first / w), top0 = g.d.slice(row * w, row * w + w).flatMap((q, x) => q ? [x] : []);
+  c.tall = h + 3 - row; c.crown = [top0.reduce((a, b) => a + b, 0) / top0.length + 0.5 - w / 2, c.tall]; return c; // crown: where a party hat or crown sits
 }
 const poses = k => ({ f: [0, 1, 2, 3].map(f => pose(k, f)), blink: pose(k, 0, 'blink'), hurt: pose(k, 0, 'hurt'), happy: pose(k, 0, 'happy'), w: V5[k][0], h: V5[k][1], key: k });
+// monsters are drawn pose by pose while the title screen is up (or the moment they are needed), so the game opens quickly
+const TO_DRAW = [];
+function lazyPoses(k) {
+  const o = { w: V5[k][0], h: V5[k][1], key: k, f: [], get top() { return o.f[0].crown.map(v => v * artK()); } }, add = (on, key, make) => { let c; Object.defineProperty(on, key, { get: () => c || (c = make()) }); TO_DRAW.push(() => on[key]); };
+  for (let i = 0; i < 4; i++) add(o.f, i, () => pose(k, i)); for (const m of ['blink', 'hurt', 'happy']) add(o, m, () => pose(k, 0, m)); return o;
+}
+const drawAhead = () => { if (TO_DRAW.length) TO_DRAW.shift()(); };
 
 // --- broom, starting toys, furniture -------------------------------------------------------------------
 const broomArt = g => {
@@ -80,7 +89,6 @@ const flipV = g => { form(g, R5(10.5, 25, 9.5, 24, 2), WOOD, '#70344c', { cuts: 
 function buildNewCast() {
   V5.bare = true; // heroes leave their toys to the game, which aims them
   SPR.hero = { witch: poses('carrie'), bunny: poses('mochi'), cat: poses('purrin'), bear: poses('kuma') };
-  for (const id of ['gummy', 'onigiri', 'shroom', 'batty', 'chick']) SPR.foe[id] = poses(id);
   V5.riding = true; const [w, h, draw] = V5.carrie, her = new Pix(w, h); draw(her); V5.riding = false;
   SPR.ride = art(78, 72, g => { const b = new Pix(78, 20); broomArt(b); b.d.forEach((c, i) => { if (c) g.set(i % 78, Math.floor(i / 78) + 48, c); }); her.d.forEach((c, i) => { if (c) g.set(i % w + 12, Math.floor(i / w), c); }); });
   SPR.broom = art(78, 20, broomArt);
