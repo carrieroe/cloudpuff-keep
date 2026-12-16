@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, painted look</title>
+<style>body{margin:0;background:#c9adf2}canvas{display:block}</style>
+<canvas id="c"></canvas><script src="paint.js"></script><script src="paint-scene.js"></script>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d'); cv.width = 1400; cv.height = 1480;
+g.fillStyle = '#c9adf2'; g.fillRect(0, 0, 1400, 1480); g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.6; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, 1400, 1480); g.restore();
+['carrie', 'mochi', 'purrin', 'kuma'].forEach((k, i) => person(g, k, 190 + i * 342, 330, 1.35));
+['gummy', 'onigiri', 'shroom', 'batty', 'chick'].forEach((k, i) => person(g, k, 150 + i * 276, 560, 1.12));
+if (window.cellarP) cellarP(g, 24, 620, 1352, 836);
+</script></html>
