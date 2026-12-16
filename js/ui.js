@@ -141,12 +141,14 @@ function drawTitle() {
     text(q.name, x + cw / 2, y + 42, { a: 1 });
     btns.push({ x, y, w: cw, h: 54, f: () => { G.sel = i; Snd.play('pop'); } });
   });
-  text(h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 55, { a: 1 });
+  const M = mode(), mx = VW / 2 + 46; // picking a mode shows what it does in place of the hero line
+  text(over(mx, VH - 42, 78, 20) || G.t - (G.diffT ?? -9) < 2.5 ? M.desc : h.desc + '  ' + h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), VW / 2, VH - 55, { a: 1 });
+  button(M.name, mx, VH - 42, 78, () => setMode(G.diff + 1), { fill: M.color });
   button('Play', VW / 2 - 42, VH - 42, 84, startRun);
   const hint = In.touch ? 'Left thumb moves, right thumb aims and fires' : 'WASD move   Mouse aim and fire   Space dodge   E use   Q hush bell   R reload';
   if (textWidth(hint) < VW - 8) text(hint, VW / 2, VH - 14, { a: 1 });
-  if (G.best) text('Best: ' + (G.best.won ? 'cleared in ' + clock(G.best.t) : 'floor ' + G.best.floor + ', ' + G.best.kills + ' foes'), 6, VH - 37);
-  button(Snd.muted ? 'Sound off' : 'Sound on', VW - 64, VH - 41, 58, () => Snd.mute(), { fill: '#5a64a8', h: 18 });
+  if (G.best) text((G.best.won ? MODES[G.best.mode || 0].name + ' clear: ' + clock(G.best.t) : 'Best: floor ' + G.best.floor + ', ' + G.best.kills + ' foes'), 6, VH - 37);
+  button(Snd.muted ? 'Sound off' : 'Sound on', VW - 62, VH - 41, 58, () => Snd.mute(), { fill: '#5a64a8', h: 18 });
 }
 const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 function veil(c = 'rgba(44,42,90,.6)') { cx.fillStyle = c; cx.fillRect(0, 0, VW, VH); }
@@ -154,15 +156,15 @@ function drawEnd(won) {
   veil(won ? 'rgba(60,70,150,.55)' : 'rgba(44,42,90,.7)');
   const y = VH / 2 - 92, s = SPR.hero[G.p.hero.id], r = G.run;
   text(won ? 'You did it!' : 'Nap time...', VW / 2, y, { a: 1, k: 3, c2: won ? '#ffe27a' : '#c9c8f2' });
-  text(won ? 'Luna is tucked in and the Keep is quiet.' : 'The clouds caught you. Try again after a snack.', VW / 2, y + 36, { a: 1 });
+  text(won ? 'Algo finally got his nap. Shh, tiptoe out.' : 'The clouds caught you. Try again after a snack.', VW / 2, y + 36, { a: 1 });
   cx.save(); cx.translate(snap(VW / 2), y + 116); { const q = jig(G.t * (won ? 8 : 3)) * (won ? 0.1 : 0.05); cx.scale(2 * (1 - q), 2 * (1 + q)); } const im = won ? s.happy : s.blink; cx.drawImage(im, -im.width / 2, -im.height); cx.restore();
-  text('Floor ' + (G.floor + 1) + '   ' + r.kills + ' foes popped   ' + r.candy + ' candies   ' + clock(r.t), VW / 2, y + 124, { a: 1, c: '#8fe6ff' });
+  text(mode().name + '   Floor ' + (G.floor + 1) + '   ' + r.kills + ' foes popped   ' + r.candy + ' candies   ' + clock(r.t), VW / 2, y + 124, { a: 1, c: '#8fe6ff' });
   if (G.isBest) text('New best run!', VW / 2, y + 138, { a: 1, c: '#ffe27a' });
   button('Again', VW / 2 - 88, y + 154, 84, startRun); button('Title', VW / 2 + 4, y + 154, 84, () => { G.state = 'title'; }, { fill: '#5a64a8' });
 }
 function drawPause() {
   veil(); const y = VH / 2 - 92;
-  text('Paused', VW / 2, y, { a: 1, k: 3 });
+  text('Paused', VW / 2, y, { a: 1, k: 3 }); text(THEMES[G.floor].name + ', floor ' + (G.floor + 1) + ' of ' + (LAST_FLOOR + 1) + ', ' + mode().name, VW / 2, y + 23, { a: 1, c: '#8fe6ff' });
   const rows = [['Move', 'WASD or arrows'], ['Aim and fire', 'Mouse'], ['Dodge (nothing can hurt you)', 'Space or right click'], ['Flip tables, open, buy', 'E'], ['Hush bell (clears bullets)', 'Q'], ['Reload', 'R'], ['Switch toys', 'Wheel or 1 to 9'], ['Big map', 'Hold Tab'], ['Mute', 'M']];
   rows.forEach(([a, b], i) => { text(a, VW / 2 - 6, y + 34 + i * 11, { a: 2, c: '#ffe27a' }); text(b, VW / 2 + 6, y + 34 + i * 11); });
   button('Resume', VW / 2 - 88, y + 146, 84, () => { G.state = 'play'; }); button('Quit run', VW / 2 + 4, y + 146, 84, () => { G.state = 'title'; }, { fill: '#5a64a8' });
@@ -241,7 +243,8 @@ addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 function syncSticks() { In.mv = In.aim = null; for (const id in sticks) In[sticks[id].side] = sticks[id]; }
 
 // --- boot ---------------------------------------------------------------------------------------------
-buildSprites(); buildStorybook(); buildCast(); buildFx();
+buildSprites(); buildStorybook(); buildCast(); buildFx(); buildUpper();
 try { G.best = JSON.parse(localStorage.getItem('cloudpuff-best')); } catch (e) { /* storage unavailable */ }
+try { const i = MODES.findIndex(m => m.id === localStorage.getItem('cloudpuff-mode')); if (i >= 0) G.diff = i; } catch (e) { /* storage unavailable */ }
 addEventListener('resize', resize); resize();
 requestAnimationFrame(loop);

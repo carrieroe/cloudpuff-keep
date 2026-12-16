@@ -60,6 +60,7 @@ function updateMotes(dt) {
   for (const e of G.foes) {
     const A = FOE_ANIM[e.id], lx = e.px === undefined ? 0 : (e.x - e.px) / dt; e.px = e.x;
     e.lean = (e.lean || 0) + (clamp(lx, -160, 160) - (e.lean || 0)) * Math.min(1, dt * 7);
+    if (e.elite && Math.random() < dt * 9) mote(pick(['twinkle', 'star']), e.x + rnd(-13, 13), e.y - rnd(0, 26));
     if (e.born > 0.4 && Math.random() < dt * A.emit[1]) {
       const w = e.boss ? 26 : 8, top = e.id === 'chick' ? -27 : e.id === 'luna' ? -58 : null;
       mote(A.emit[0], e.x + (top ? rnd(-1, 3) + (e.boss ? 18 : 0) : rnd(-w, w)), top ? e.y + top : e.y - rnd(2, e.boss ? 40 : 18));
@@ -74,7 +75,7 @@ function updateMotes(dt) {
   if (G.portal && Math.random() < dt * 14) mote(pick(['star', 'heart', 'twinkle', 'bubble']), G.portal.x + rnd(-18, 18), G.portal.y + rnd(-8, 6), { vy: -26 });
   if (G.room && Math.random() < dt) for (const q of G.room.props) if (q.kind === 'keeper') mote('note', q.x + rnd(-14, 14), q.y - 34);
   // soft things drifting through the air on every floor
-  if (Math.random() < dt * 5) mote([['puffball', 'petal'], ['bubble', 'bubble'], ['twinkle', 'star']][G.floor][irnd(0, 1)], G.cam.x + rnd(-VW / 2, VW / 2), G.cam.y + rnd(-VH / 2, VH / 2), { life: 3.5, air: 1 });
+  if (Math.random() < dt * 5) mote((THEMES[G.floor].air || [['puffball', 'petal'], ['bubble', 'bubble'], ['twinkle', 'star']][G.floor])[irnd(0, 1)], G.cam.x + rnd(-VW / 2, VW / 2), G.cam.y + rnd(-VH / 2, VH / 2), { life: 3.5, air: 1 });
 }
 function drawMote(f) {
   const img = SPR.fx[f.kind], m = f.mote, q = f.t / f.life, x = f.x + Math.sin(f.t * 3 + f.ph) * m.sway * 0.35;

@@ -1,6 +1,6 @@
 # Cloudpuff Keep
 
-A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, clear three floors of cuddly monsters, collect silly weapons and stack buffs that combo together.
+A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, climb six floors of cuddly monsters, collect silly weapons and stack buffs that combo together.
 
 ## Play
 
@@ -25,17 +25,28 @@ A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, clear th
 
 Touch screens get on-screen sticks and buttons.
 
+Pick a difficulty next to the Play button (or with the up and down keys on the title screen):
+
+| Difficulty | What changes |
+| --- | --- |
+| Cozy | The gentlest way up. Good for a first run. |
+| Spicy | More and tougher monsters, faster shots, more glitter champions. |
+| Nightmare | Bigger crowds, the fastest shots, bosses get angry sooner, fewer rewards and less healing. |
+
+Glitter champions wear a little crown. They are bigger and tougher, burst into a ring of shots and drop extra candy. A red circle on the floor means something is about to land there, so step out of it.
+
 ## Code
 
 Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is synthesised, so there are no image or audio files.
 
 | File | What it holds |
 | --- | --- |
-| `js/data.js` | Heroes, weapons, items, buffs and combos (start here to change balance) |
+| `js/data.js` | Heroes, weapons, items, buffs, combos and difficulty settings (start here to change balance) |
 | `js/cast.js` | Heroes, monsters and bosses art |
 | `js/storybook.js` | Carrie, clouds and palm trees art |
 | `js/sprites.js` | Drawing tools, weapons, icons, props, floor themes and font |
 | `js/enemies.js` | Monster and boss behaviour |
+| `js/upper.js` | Floors 4 to 6: themes, music, monsters and bosses (add new floors here) |
 | `js/game.js` | Game rules: player, bullets, rooms, pickups |
 | `js/combos.js` | How buffs work together |
 | `js/dungeon.js` | Floor generation |

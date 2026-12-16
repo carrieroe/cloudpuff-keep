@@ -82,7 +82,7 @@ const Snd = {
     const c = this.ctx; if (!c || this.muted) { if (c) this.next = c.currentTime; return; }
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime;
     while (this.next < c.currentTime + 0.2) {
-      const s = this.songs[this.boss ? 3 : this.song], d = 60 / s.bpm / 4, i = this.step % 128, t = Math.max(this.next, c.currentTime + 0.005);
+      const s = this.songs[this.boss ? this.songs.length - 1 : this.song], d = 60 / s.bpm / 4, i = this.step % 128, t = Math.max(this.next, c.currentTime + 0.005);
       const hz = n => 261.63 * Math.pow(2, n / 12), bar = Math.floor(i / 16) % 4, ch = s.ch[bar], k = i % 16;
       if (k % 4 === 0 || k === 14) this.tone(hz(ch[0] - 24), hz(ch[0] - 24), d * 2.6, 'triangle', 0.5, t, this.mus);
       if (k % 2 === 0) { const a = ch[(k / 2) % 3]; this.tone(hz(a), hz(a), d * 1.8, 'square', 0.07, t, this.mus); }

@@ -2,11 +2,21 @@
 // Tuning tables: heroes, guns and items. Change numbers here to rebalance the game.
 
 const HEROES = [
-  { id: 'witch', name: 'Carrie', hp: 6, armor: 0, spd: 1.05, gun: 'knife', knows: 'zap', blanks: 2, item: null, desc: 'Little witch with a lightning knife.' },
-  { id: 'bunny', name: 'Mochi', hp: 6, armor: 0, spd: 1, gun: 'carrot', blanks: 3, item: 'clover', desc: 'A very lucky bun.' },
-  { id: 'cat', name: 'Purrin', hp: 4, armor: 1, spd: 1.14, gun: 'fish', blanks: 2, item: 'magnet', desc: 'Quick paws and a candy magnet.' },
-  { id: 'bear', name: 'Kuma', hp: 8, armor: 1, spd: 0.92, gun: 'popcorn', blanks: 1, item: null, desc: 'Tough, slow, full of popcorn.' },
+  { id: 'witch', name: 'Carrie', hp: 10, armor: 0, spd: 1.05, gun: 'knife', knows: 'zap', blanks: 2, item: null, desc: 'Little witch with a lightning knife.' },
+  { id: 'bunny', name: 'Mochi', hp: 10, armor: 0, spd: 1, gun: 'carrot', blanks: 3, item: 'clover', desc: 'A very lucky bun.' },
+  { id: 'cat', name: 'Purrin', hp: 10, armor: 1, spd: 1.14, gun: 'fish', blanks: 2, item: 'magnet', desc: 'Quick paws and a candy magnet.' },
+  { id: 'bear', name: 'Kuma', hp: 10, armor: 1, spd: 0.92, gun: 'popcorn', blanks: 1, item: null, desc: 'Tough, slow, full of popcorn.' },
 ];
+
+// Difficulty. hp = foe health, shot = foe shot speed, pace = time between foe attacks (lower is meaner),
+// extra = more foes per wave, elite = chance of a glitter champion, rage = boss health left when it gets grumpy,
+// loot = room rewards, rest = half hearts healed between floors
+const MODES = [
+  { id: 'cozy', name: 'Cozy', desc: 'Gentle clouds. Good for a first run.', color: '#7cc48d', hp: 1, shot: 1, pace: 1, extra: 0, elite: 0.04, rage: 0.5, loot: 1, rest: 2 },
+  { id: 'spicy', name: 'Spicy', desc: 'More foes, faster shots, glitter champions.', color: '#f08a5c', hp: 1.2, shot: 1.12, pace: 0.88, extra: 1, elite: 0.12, rage: 0.6, loot: 0.95, rest: 2 },
+  { id: 'nightmare', name: 'Nightmare', desc: 'Everything is angry and nothing naps.', color: '#8f6fd0', hp: 1.45, shot: 1.25, pace: 0.75, extra: 2, elite: 0.22, rage: 0.75, loot: 0.8, rest: 1 },
+];
+const mode = () => MODES[G.diff];
 
 // dmg per bullet, rate = seconds between shots, ammo 0 = infinite
 // bullet flags: bounce, pierce, homing, boom (explosion radius), back (boomerang), drag, split
