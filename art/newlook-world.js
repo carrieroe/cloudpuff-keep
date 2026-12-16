@@ -156,9 +156,34 @@ const newDrawEnd = function (won) {
   });
 };
 
+// phones held upright: the name on two big lines, the castle in full view below it, then a large Play button and large hero cards
+const tallTitle = () => {
+  if (VH < VW * 1.2 || VH < 500) return null; const big = Math.max(3, Math.floor((VW - 44) / textWidth('Cloudpuff'))), top = 38 + Math.max(0, VH - 620) * 0.14, play = VH - 240, end = top + big * 21;
+  return { big, top, end, play, ground: play - 22 - Math.max(0, play - end - 200) * 0.18 };
+};
+function drawTitleTall() {
+  const T = tallTitle(), k = Math.round(1.5 * S) / S, h = HEROES[G.sel], room = T.ground - T.end, hk = clamp(room / 110, room > 140 ? 1.6 : 1.4, 2.4), hy = T.ground - room * 0.3 + Math.sin(G.t * 2) * 3;
+  drawNewSky(T); drawBroomRider(h.id, VW / 2, hy, 1, -0.1 + Math.sin(G.t * 2) * 0.04, hk);
+  for (let i = 0; i < 4; i++) { const t = (G.t * 0.7 + i / 4) % 1; cx.globalAlpha = 1 - t; center(SPR.fx[i % 2 ? 'star' : 'heart'], VW / 2 - 30 * hk - t * 50, hy + Math.sin(i * 3 + t * 5) * 8); } cx.globalAlpha = 1;
+  const name = { a: 1, k: T.big, c: '#ffffff', c2: '#ffe9a0', o: '#39407a' }; text('Cloudpuff', VW / 2, T.top, name); text('Keep', VW / 2, T.top + T.big * 10, name);
+  button('Play', VW / 2 - Math.min(120, VW * 0.32), T.play, Math.min(240, VW * 0.64), openModes, { h: 50, k: 3 });
+  const gap = 6, cw = Math.min(110, (VW - 16 - gap * 3) / 4), tot = cw * 4 + gap * 3, y = T.play + 62, ch = 104;
+  HEROES.forEach((q, i) => {
+    const x = (VW - tot) / 2 + i * (cw + gap), on = i === G.sel, H = SPR.hero[q.id], img = on ? H.happy : (G.t + i) % 3 < 0.14 ? H.blink : H.f[0], z = Math.max(1, Math.floor(Math.min(74 * S / H.f[0].tall, (cw + 8) * S / H.f[0].width))) / S, sq = Math.min(jig(G.t * (on ? 8 : 5) + i * 1.3), 0) * (on ? 0.08 : 0.04);
+    panel(x, y, cw, ch, on ? '#ffe9a0' : '#fff9e2', on ? '#d9485a' : INK); shadow(x + cw / 2, y + 80, 17);
+    cx.save(); cx.translate(snap(x + cw / 2), snap(y + 82)); cx.scale(z * (1 - sq), z * (1 + sq)); cx.drawImage(img, -img.width / 2, -img.height); cx.restore(); // only ever squashes down, so hats stay inside the card
+    text(q.name, x + cw / 2, y + 84, { a: 1, k, o: '#7460b0' }); btns.push({ x, y, w: cw, h: ch, f: () => { G.sel = i; Snd.play('pop'); } });
+  });
+  const fit = s => textWidth(s) * k < VW - 10 ? k : 1, say = (s, yy) => text(s, VW / 2, yy, { a: 1, k: fit(s) });
+  say(h.desc, y + ch + 9); say(h.hp / 2 + ' hearts' + (h.armor ? ', 1 shield' : ''), y + ch + 27);
+  say(In.touch || matchMedia('(pointer: coarse)').matches ? 'Left thumb moves, right thumb aims' : 'WASD move   Mouse aim and fire', y + ch + 50);
+  if (G.best) { const s = G.best.won ? MODES[G.best.mode || 0].name + ' clear: ' + clock(G.best.t) : 'Best: floor ' + G.best.floor + ', ' + G.best.kills + ' foes'; text(s, 8, 12, { k: textWidth(s) * k < VW - 112 ? k : 1 }); }
+  button(Snd.muted ? 'Sound off' : 'Sound on', VW - 92, 6, 86, () => Snd.mute(), { fill: '#5a64a8', h: 28, k });
+}
 // the title screen and the pointer, with the new sky and sparkles
 const drawTitlePage = function () {
   drawAhead();
+  { const z = tallZoom(); let tall = 0; zoomed(z, () => { if (tallTitle()) { tall = 1; drawTitleTall(); } }); if (tall) return; }
   drawNewSky();
   const big = VW > 390 ? 4 : 3, k = VH < 360 ? 1 : 2;
   const ty = Math.max(4, Math.min(VH - 130 - k * 38 - big * 9, VH * 0.3)); // title a little above mid-screen, the hero floats between it and the cards

@@ -6,8 +6,8 @@ function buildIslands() {
 }
 // The home page flies over a sky world: every layer is a strip that wraps around, and nearer strips pass faster.
 const SKY = { key: '', tile: 720, calm: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1, lean: 0 };
-function buildScenery(w, h, ty, big) {
-  const T = SKY.tile, k = artK(), name = (ty + big * 9) / k, g = clamp(h / 520, 1, 2.2), H0 = Math.round(Math.min(h - 144, Math.max(name + 130, h * 0.6))), tallest = Math.round(clamp((H0 - name) * 0.5, 92, 230)), up = tallest / 92, U = list => list.map(c => u32(c.toLowerCase())), strip = (hh, f) => { const b = new Buf(T, hh); f(b); return b.done(); }, L = SKY.layers = [];
+function buildScenery(w, h, ty, big, tall) {
+  const T = SKY.tile, k = artK(), name = (ty + big * 9) / k, g = clamp(h / 520, 1, 2.2), H0 = Math.round(tall ? tall.ground / k + 8 : Math.min(h - 144, Math.max(name + 130, h * 0.6))), tallest = Math.round(clamp((H0 - name) * 0.5, 92, 230)), up = tallest / 92, U = list => list.map(c => u32(c.toLowerCase())), strip = (hh, f) => { const b = new Buf(T, hh); f(b); return b.done(); }, L = SKY.layers = [];
   const turn = n => TAU * n / T; SKY.H0 = H0; SKY.peak = tallest;
   // sky: streaky bands of dawn colour
   L.push({ y: 0, v: 4, img: strip(H0 + 50, b => { const C = U(['#6c8cf0', '#7c9cf6', '#92b0fa', '#b0bcfc', '#d0c0fa', '#f0c8f0', '#ffd4dc', '#ffe6d0']); for (let y = 0; y < b.h; y++) { const r = Math.floor(y / 3), j = (hash(r, 7) - 0.5) * 46; for (let x = 0; x < T; x++) { const s = y / H0 * 7.6 + Math.sin((x + j) * turn(2) + r * 0.09) * 0.55 + Math.sin((x - j) * turn(5) - r * 0.05) * 0.25 - 0.2; b.d[y * T + x] = C[Math.max(0, Math.min(7, Math.floor(s)))]; } } }) });
@@ -26,7 +26,7 @@ function buildScenery(w, h, ty, big) {
   // the tall cloud the name rests on
   const C = 170, tb = new Buf(340, 170), tower = [[0, -6, 40], [-44, 14, 38], [46, 12, 40], [-92, 40, 36], [94, 42, 38], [0, 34, 50], [-60, 60, 44], [62, 62, 44], [-130, 66, 28], [132, 68, 28]].map(([dx, dy, r]) => [C + dx, 52 + dy, r]);
   puffs(tb, tower, [[0, 2, 1.5], [0, 1, 0], [-2, -4, -5], [-4, -10, -13]], ['#9c94ec', '#c8c0fa', '#e4daff', '#f6eeff']); SKY.tower = tb.done();
-  const name0 = ty / k; SKY.ground = Math.round(Math.min(H0 - 8, (VH - 121) / k + 20)); const ch = Math.round(clamp(SKY.ground - name0 + 44, 130, 470)); SKY.castle = buildCastle(Math.round(Math.max(w * 0.27, Math.min(w * 0.42, ch * 0.64))), ch);
+  const name0 = ty / k; SKY.ground = tall ? H0 - 8 : Math.round(Math.min(H0 - 8, (VH - 121) / k + 20)); const ch = tall ? Math.round(clamp(SKY.ground - tall.end / k + 10, 130, 560)) : Math.round(clamp(SKY.ground - name0 + 44, 130, 470)); SKY.castle = buildCastle(Math.round(Math.max(w * 0.27, Math.min(w * 0.42, ch * 0.64))), ch);
   // little islands that drift by, one with a waterfall
   const isle = (fall, tree) => { const c = prop5(46, 62, g => { if (fall) { g.rect(29, 25, 5, 34, '#c8ecff').rect(30, 25, 2, 34, '#ffffff'); for (let i = 0; i < 6; i++) g.rect(28 + (i * 3) % 7, 54 + i, 3, 1, '#ffffff'); } form(g, P5([[3, 25], [43, 25], [35, 33], [27, 36], [22, 45], [17, 37], [9, 33]]), ['#e4c4e0', '#b898d4', '#8870bc', '#6450a0'], '#5c4c9c', { cuts: [-0.4, 0.2, 0.7] }); form(g, R5(23, 24, 21, 5, 2.2), ['#e0f49c', '#a8e08c', '#68bc94'], '#3c8088', { cuts: [-0.2, 0.5] }); if (tree) { trunk5(g, 16, 14, 24, 3); form(g, circ([11, 12, 7, 6], [20, 11, 7, 7], [16, 6, 7, 6]), tree, '#8c3c74', { cuts: [-0.3, 0.3, 0.8] }); } }).canvas(); c.art = true; return c; };
   SKY.isles = [isle(1, ['#ffe4ec', '#ffb4cc', '#ec84b0', '#b060a0']), isle(0, ['#ecf8b0', '#a8e08c', '#5cb494', '#3c8088'])];
@@ -62,15 +62,15 @@ function drawCastle(k, t) {
   for (const [dx, dy, i, f] of [[-1, 12, 0, 1], [0.98, 16, 1, -1], [-0.5, 34, 1, -1], [0.52, 30, 0, 1]]) { const q = FLOAT.puff[i]; cx.drawImage(q, snap(x0 + (c.X * (1 + dx * 0.86) - q.width / 2) * k + Math.sin(G.t * 0.5 + dx * 3) * 4 * f), snap(y0 + (c.Y + dy - q.height / 2) * k), q.width * k, q.height * k); }
   c.flags.forEach(([x, y], i) => { for (let j = 0; j < 9; j++) at(x + 1 + j, y - 3 + Math.round(Math.sin(t * 5 - j * 0.7 + i) * j * 0.16), 1, 5 - (j >> 1), i % 2 ? '#ffd47c' : '#ff9cbc'); });
 }
-function drawNewSky() {
-  const k = artK(), w = Math.ceil(VW / k), h = Math.ceil(VH / k), big = VW > 390 ? 4 : 3, q = VH < 360 ? 1 : 2, ty = Math.max(4, Math.min(VH - 130 - q * 38 - big * 9, VH * 0.3)), key = [w, h, S].join(), t = G.t * SKY.calm;
-  if (!FLOAT.puff) buildIslands(); if (SKY.key !== key) { SKY.key = key; buildScenery(w, h, ty, big); }
+function drawNewSky(tall) {
+  const k = artK(), w = Math.ceil(VW / k), h = Math.ceil(VH / k), big = tall ? tall.big : VW > 390 ? 4 : 3, q = VH < 360 ? 1 : 2, ty = tall ? tall.end - big * 9 : Math.max(4, Math.min(VH - 130 - q * 38 - big * 9, VH * 0.3)), key = [w, h, S, !!tall].join(), t = G.t * SKY.calm;
+  if (!FLOAT.puff) buildIslands(); if (SKY.key !== key) { SKY.key = key; buildScenery(w, h, ty, big, tall); }
   if (!In.touch && In.mx >= 0 && In.mx <= VW) SKY.lean += ((In.mx / VW - 0.5) * SKY.calm - SKY.lean) * 0.05; // the view leans a little after the mouse
   const put = (img, x, y) => { const iw = img.width * k; if (x < VW && x + iw > 0) cx.drawImage(img, snap(x), snap(y), iw, img.height * k); };
   const roll = l => { const iw = l.img.width * k; let x = -(((t * l.v * k + SKY.lean * l.v * 0.5) % iw) + iw) % iw; for (; x < VW; x += iw) put(l.img, x, l.y * k); }, wrap = (i, iw, v, gap) => VW - ((i * gap + t * v) % (VW + iw + 80) + VW + iw + 80) % (VW + iw + 80);
   cx.fillStyle = '#ecc8e6'; cx.fillRect(0, 0, VW, VH); const [sky, far, near, hills] = SKY.layers; roll(sky);
   for (const [x, y, i] of SKY.stars) { const a = 0.5 + 0.5 * Math.sin(G.t * 1.6 + i * 1.7); cx.globalAlpha = a; cx.fillStyle = '#fffbe0'; const X = snap(x * k), Y = snap(y * k); cx.fillRect(X, Y, k, k); if (i % 3 === 0) { cx.fillRect(X - k, Y, 3 * k, k); cx.fillRect(X, Y - k, k, 3 * k); } } cx.globalAlpha = 1;
-  put(SKY.sun, VW * 0.24 - 66 * k - SKY.lean * 3, (SKY.H0 - SKY.peak - 36) * k + Math.sin(G.t * 0.2) * 2); put(SKY.tower, VW / 2 - 170 * k - SKY.lean * 5, ty - 44 * k + Math.sin(G.t * 0.7) * 1.5); roll(far);
+  put(SKY.sun, VW * 0.24 - 66 * k - SKY.lean * 3, (SKY.H0 - SKY.peak - 36) * k + Math.sin(G.t * 0.2) * 2); if (!tall) put(SKY.tower, VW / 2 - 170 * k - SKY.lean * 5, ty - 44 * k + Math.sin(G.t * 0.7) * 1.5); roll(far);
   for (let i = 0; i < 4; i++) { const img = FLOAT.puff[i % 3]; put(img, wrap(i, img.width * k, 5 + i % 3, 173), (14 + i * 47 % 150) * k + i * VH * 0.02); }
   roll(near);
   // a small flock, wings beating
@@ -84,7 +84,7 @@ const SOFT = { '#fff9e2': '#fffaf4', '#f08a9c': '#ffb0c4', '#5a64a8': '#b8b0f4',
 const deepOf = c => mix(c, '#5c3c9c', 0.62), EDGE = '#7c6cc0';
 const newPanel = function (x, y, w, h, fill = '#fff9e2', edge = INK) {
   fill = SOFT[fill] || fill; edge = edge === '#d9485a' ? '#ff94b0' : mix(fill, '#7c5cc4', 0.38);
-  const u = artK(), r = Math.min(9, Math.floor(h / u / 4.5)); x = snap(x); y = snap(y); w = Math.round(w / u) * u; h = Math.round(h / u) * u;
+  const u = artK(), r = Math.min(VH > VW * 1.2 ? 16 : 9, Math.floor(h / u / 4.5)); x = snap(x); y = snap(y); w = Math.round(w / u) * u; h = Math.round(h / u) * u;
   const body = (a, b, c, d, q, f) => { cx.fillStyle = f; for (let j = 0; j < q; j++) { const n = Math.round(q - Math.sqrt(q * q - (q - j - 0.5) ** 2)); cx.fillRect(a + n * u, b + j * u, c - 2 * n * u, u); cx.fillRect(a + n * u, b + d - (j + 1) * u, c - 2 * n * u, u); } cx.fillRect(a, b + q * u, c, d - 2 * q * u); };
   body(x, y, w, h, r, edge); body(x + u, y + u, w - 2 * u, h - 2 * u, r - 1, fill);
 };
