@@ -1,0 +1,42 @@
+# The GitHub version of blue-ci-cd.yml.
+# Pull requests: build the Windows and Linux packages, to prove they still build.
+# Version tags (v1.2.3): build both, then publish a release on that tag.
+name: Build and release
+
+on:
+  pull_request:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Windows app
+        run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work mono:6.12 sh tools/windows/build.sh "$VERSION"
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+      - name: Linux package
+        run: sh tools/linux/build.sh "$VERSION"
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+      - name: Checksums
+        run: cd dist && sha256sum CloudpuffKeep.exe cloudpuff-keep-linux.tar.gz | tee SHA256SUMS.txt
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Windows:** download `CloudpuffKeep.exe` and double-click it. It is not code-signed, so Windows may show a warning the first time.
+
+          **Linux:** unpack `cloudpuff-keep-linux.tar.gz` and run `./cloudpuff-keep`.
+          NOTES
+          gh release create "$TAG" dist/CloudpuffKeep.exe dist/cloudpuff-keep-linux.tar.gz dist/SHA256SUMS.txt \
+            --verify-tag --title "Cloudpuff Keep $TAG" --notes-file notes.md

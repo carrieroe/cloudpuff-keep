@@ -5,6 +5,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -46,7 +47,17 @@ static class Launcher
 
     static bool Opened(Process p)
     {
-        if (!p.WaitForExit(2500)) return true; // still running, so it owns the window
+        // Once the game's own window has been seen the launch worked, even if the player closes it right away.
+        for (int i = 0; i < 25; i++)
+        {
+            if (p.WaitForExit(100)) break;
+            p.Refresh();
+            try { if (p.MainWindowHandle != IntPtr.Zero) return true; } catch (InvalidOperationException) { break; }
+        }
+        if (!p.HasExited) return true;
+
+        // It handed over to a browser that was already running. Check that one really has the game open.
+        Thread.Sleep(300);
         foreach (string name in new[] { "msedge", "chrome" })
             foreach (Process other in Process.GetProcessesByName(name))
                 try { if (other.MainWindowTitle == "Cloudpuff Keep") return true; } catch (InvalidOperationException) { }

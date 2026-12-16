@@ -1,0 +1,71 @@
+# Cloudpuff Keep, BlueGit CI (git.timfalken.com).
+#
+# Merge requests: build the Windows and Linux packages, to prove they still build.
+# Version tags (v1.2.3): build both, then publish a release on that tag.
+# Ordinary pushes start no pipeline.
+
+stages: [package, release]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
+
+package:windows:
+  stage: package
+  image: mono:6.12
+  timeout: 15m
+  script:
+    - sh tools/windows/build.sh "${CI_COMMIT_TAG:-0.0.0}"
+    - (cd dist && sha256sum CloudpuffKeep.exe > SHA256SUMS-windows)
+    - cat dist/SHA256SUMS-windows
+  artifacts:
+    paths:
+      - dist/CloudpuffKeep.exe
+      - dist/SHA256SUMS-windows
+    expire_in: 30d
+
+package:linux:
+  stage: package
+  image: bluegit/base
+  timeout: 15m
+  script:
+    - sh tools/linux/build.sh "${CI_COMMIT_TAG:-dev}"
+    - (cd dist && sha256sum cloudpuff-keep-linux.tar.gz > SHA256SUMS-linux)
+    - cat dist/SHA256SUMS-linux
+  artifacts:
+    paths:
+      - dist/cloudpuff-keep-linux.tar.gz
+      - dist/SHA256SUMS-linux
+    expire_in: 30d
+
+# Publishes the release on the tag that started this pipeline
+# (create-only: the tag itself is not created, moved or deleted).
+release:
+  stage: release
+  image: bluegit/base
+  needs: [package:windows, package:linux]
+  resource_group: release
+  rules:
+    - if: $CI_COMMIT_TAG != ""
+  before_script:
+    - apk add --no-cache jq
+  script:
+    - ': "${CI_API_URL:?}" "${CI_JOB_TOKEN:?}" "${CI_COMMIT_SHA:?}" "${CI_PROJECT_PATH:?}" "${CI_COMMIT_TAG:?}"'
+    - |
+      body="$(jq -cn --arg c "$CI_COMMIT_SHA" --arg t "$CI_COMMIT_TAG" \
+        '{commit:$c, name:("Cloudpuff Keep " + $t),
+          body:("Cloudpuff Keep " + $t + ".\n\n**Windows:** download `CloudpuffKeep.exe` and double-click it. It is not code-signed, so Windows may show a warning the first time.\n\n**Linux:** unpack the `.tar.gz` and run `./cloudpuff-keep`."),
+          assets:[
+            {job:"package:windows", path:"dist/CloudpuffKeep.exe", name:"CloudpuffKeep.exe"},
+            {job:"package:linux", path:"dist/cloudpuff-keep-linux.tar.gz", name:"cloudpuff-keep-linux.tar.gz"},
+            {job:"package:windows", path:"dist/SHA256SUMS-windows", name:"SHA256SUMS-windows.txt"},
+            {job:"package:linux", path:"dist/SHA256SUMS-linux", name:"SHA256SUMS-linux.txt"}
+          ]}')"
+    - echo "$body" | jq .
+    - |
+      code="$(curl -sS -o /tmp/release.json -w '%{http_code}' -X POST \
+        "$CI_API_URL/repos/$CI_PROJECT_PATH/releases/$CI_COMMIT_TAG/assets" \
+        -H "Authorization: Bearer $CI_JOB_TOKEN" -H "Content-Type: application/json" -d "$body")" || code=000
+    - cat /tmp/release.json; echo
+    - if [ "${code#2}" = "$code" ]; then echo "release API returned HTTP $code" >&2; exit 1; fi

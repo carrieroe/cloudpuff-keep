@@ -1,0 +1,18 @@
+#!/bin/sh
+# Opens Cloudpuff Keep in its own window when a Chromium-style browser is installed,
+# otherwise in the default browser.
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+page="file://$(printf '%s' "$here/game/index.html" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
+# A profile of its own keeps the best score and stays apart from the player's normal browsing.
+profile="${XDG_DATA_HOME:-$HOME/.local/share}/cloudpuff-keep/profile"
+for b in chromium chromium-browser google-chrome-stable google-chrome microsoft-edge-stable microsoft-edge brave brave-browser; do
+  path="$(command -v "$b" 2>/dev/null)" || continue
+  # Snap browsers may not read or write this profile folder, so leave those to xdg-open.
+  case "$(readlink -f "$path")" in *snap*) continue ;; esac
+  mkdir -p "$profile"
+  exec "$path" --app="$page" --user-data-dir="$profile" --window-size=1280,760 \
+    --no-first-run --no-default-browser-check --disable-sync --disable-extensions \
+    --disable-background-networking --proxy-server=127.0.0.1:9 --autoplay-policy=no-user-gesture-required
+done
+exec xdg-open "$here/game/index.html"
