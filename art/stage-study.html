@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep stage study</title>
+<style>body{margin:0;background:#8a5f95}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas>
+<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script>
+<script src="study.js"></script><script src="study-foes.js"></script><script src="study-foes2.js"></script><script src="stages.js"></script>
+<script>
+const make = (w, h, fn, line, ...a) => { const g = new Pix(w, h); fn(g, ...a); if (line) rim(g); return g.canvas(); };
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'); cv.width = 1290; cv.height = 1656; ctx.imageSmoothingEnabled = false;
+ctx.fillStyle = '#8a5f95'; ctx.fillRect(0, 0, 1290, 1656);
+const put = (c, x, y) => ctx.drawImage(c, x * 3, y * 3, c.width * 3, c.height * 3);
+STAGES.forEach((S, i) => { const x = 3 + i % 2 * 214, y = (i >> 1) * 184; put(textCanvas(S.name, '#ffd76a'), x + 3, y + 4); put(stage(S, i), x, y + 16); });
+</script></html>

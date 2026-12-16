@@ -4,7 +4,7 @@
 
 const C = { // [light, base, shade, deep]
   navy: ['#6a82ea', '#4250b4', '#2d3085', '#1e1c58'], red: ['#ff8a8c', '#ec4463', '#b42a5e', '#7c1c50'],
-  hair: ['#6a67b0', '#37325f', '#241f45', '#17132f'], skin: ['#fbdca8', '#e9bb80', '#c08350', '#8f5638'],
+  hair: ["#7f7ac8", "#433c72", "#2e2856", "#211c40"], skin: ['#fbdca8', '#e9bb80', '#c08350', '#8f5638'],
   gold: ['#fff3a8', '#ffcb3d', '#e58a2b', '#a9521f'], fur: ['#ffffff', '#fff3ea', '#d6c3ea', '#a58fcb'],
   pink: ['#ffc2d6', '#ff86ae', '#d9528f', '#9a3378'], cat: ['#ffd27a', '#fb9f3f', '#d8662c', '#993c2b'],
   bear: ['#d49a63', '#a9683f', '#7b4236', '#532b30'], cream: ['#fffbe6', '#ffeac0', '#e8b98c', '#b57d68'],
@@ -22,7 +22,19 @@ function part(g, shape, base, shade) {
 }
 function stamp(g, x, y, rows, pal) { rows.forEach((r, j) => [...r].forEach((k, i) => { if (pal[k]) g.set(x + i, y + j, pal[k]); })); return g; }
 function lay(g, src, dx, dy) { for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const c = src.get(x, y); if (c) g.set(x + dx, y + dy, c); } }
-function rim(g, c) { const add = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (!g.get(x, y) && (g.get(x - 1, y) || g.get(x + 1, y) || g.get(x, y - 1) || g.get(x, y + 1))) add.push([x, y]); for (const [x, y] of add) g.set(x, y, c); return g; }
+// painterly finish: neighbouring tones melt into each other by one pixel, then every edge gets a deeper, warmer shade of the colour it touches. Never black
+const soft = c => { const [r, g, b] = rgb(c); const m = mix(mix("#" + [r, g, b].map(v => Math.round(v * 0.58).toString(16).padStart(2, "0")).join(""), "#7a3f86", 0.24), c, 0.12); return m; };
+const gap = (a, b) => { const p = rgb(a), q = rgb(b); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); };
+function melt(g) {
+  const s = g.d.slice(), at = (x, y) => y < g.h && x < g.w ? s[y * g.w + x] : null;
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const c = at(x, y), d = at(x, y + 1); if (c && d && c !== d && at(x, y + 2) === d && gap(c, d) > 20 && gap(c, d) < 190 && (at(x - 1, y) === c || at(x + 1, y) === c)) g.set(x, y, mix(c, d, 0.5)); }
+  return g;
+}
+function rim(g, keep) {
+  melt(g); const add = [], lum = q => { const r = rgb(q); return r[0] + r[1] + r[2]; };
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (!g.get(x, y)) { const n = [g.get(x - 1, y), g.get(x + 1, y), g.get(x, y - 1), g.get(x, y + 1)].filter(Boolean); if (n.length) add.push([x, y, soft(n.sort((a, b) => lum(a) - lum(b))[0])]); }
+  for (const [x, y, c] of add) g.set(x, y, c); return g;
+}
 
 // three-quarter eyes looking right; (x, y) = top left of the near eye
 function eyes(g, x, y, gap, iris, mood = 'open') {
@@ -145,3 +157,13 @@ function kuma(g, f, mood) {
   part(u, [[43, 43 + s], [58, 43 + s], [56, 55 + s], [46, 55 + s]], '#ffffff', q => { for (const x of [44, 50, 56]) q.rect(x, 40, 3, 20, R[1]); q.rect(40, 53 + s, 20, 3, C.fur[2]); for (const x of [44, 50, 56]) q.rect(x, 53 + s, 3, 3, R[2]); });
   for (const [x, y] of [[45, 42], [50, 40], [55, 42], [48, 38], [53, 38], [51, 43]]) part(u, [x, y + s, 2.8, 2.5], W[0], q => q.rect(x - 3, y + 1 + s, 7, 2, G[1]).set(x, y - 1 + s, '#ffffff')); u.ell(45, 50 + s, 2.6, 2.3, F[1]).rect(43, 51 + s, 4, 1, F[2]); lay(g, u, 0, bob(f));
 }
+// only look inside the shape's own box, so big scenes paint quickly
+Pix.prototype.poly = function (p, c) {
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(this.w - 1, Math.ceil(Math.max(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(this.h - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    let inside = false; const X = x + 0.5, Y = y + 0.5;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > Y) !== (yj > Y) && X < (xj - xi) * (Y - yi) / (yj - yi) + xi) inside = !inside; }
+    if (inside) this.set(x, y, c);
+  }
+  return this;
+};
