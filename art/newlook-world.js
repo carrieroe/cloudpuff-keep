@@ -134,8 +134,30 @@ let modesOpen = false, modeAt = 0, modeMx = 0, modeMy = 0;
 function openModes() { modesOpen = true; modeAt = G.diff; modeMx = In.mx; modeMy = In.my; G.modeT = G.t; Snd.play('pop'); }
 function closeModes() { modesOpen = false; Snd.play('pop'); }
 function startMode(i) { modesOpen = false; if (i !== G.diff) setMode(i); startRun(); }
+// tall screens (phones held upright): one big row per mode, each with its own description, so a single tap starts
+function drawModesTall() {
+  const w = Math.min(VW - 16, 340), rh = 78, gap = 8, n = MODES.length, h = 46 + n * (rh + gap) + 2, x = (VW - w) / 2, y = (VH - h) / 2 + Math.max(0, 0.12 - (G.t - G.modeT)) * 60, bw = w - 20, bx = x + 10;
+  panel(x, y, w, h); const moved = In.mx !== modeMx || In.my !== modeMy; modeMx = In.mx; modeMy = In.my;
+  text('Pick a mode', VW / 2, y + 13, { a: 1, k: 2, o: '#7460b0' });
+  MODES.forEach((m, i) => {
+    const by = y + 44 + i * (rh + gap); if (moved && over(bx, by, bw, rh)) modeAt = i;
+    const on = !In.touch && i === modeAt, s = SPR.foe[MODE_PAL[i]], tone = SOFT[m.color], o = deepOf(tone), tx = bx + 64 + (bw - 68) / 2, q = jig(G.t * (on ? 8 : 4) + i) * 0.04;
+    panel(bx, by, bw, rh, on || In.touch ? tone : mix(tone, '#ffffff', 0.5)); shadow(bx + 34, by + 64, 18); const img = on ? s.happy : s.f[0], big = Math.max(1, Math.round(58 * S / s.f[0].tall)) / S; // drawn directly: spr() would shrink it to hero-card size
+    cx.save(); cx.translate(snap(bx + 34), snap(by + 68)); cx.scale(big * (1 - q), big * (1 + q)); cx.drawImage(img, -img.width / 2, -img.height); cx.restore();
+    const lines = ['']; for (const word of m.desc.split(' ')) { const l = lines.length - 1, t = (lines[l] + ' ' + word).trim(); if (lines[l] && textWidth(t) > bw - 76) lines.push(word); else lines[l] = t; }
+    const ty = by + (rh - 24 - lines.length * 13) / 2; text(m.name, tx, ty, { a: 1, k: 2, o }); lines.forEach((l, j) => text(l, tx, ty + 25 + j * 13, { a: 1, o }));
+    btns.push({ x: bx, y: by, w: bw, h: rh, f: () => startMode(i) });
+  });
+  button('x', x + w - 29, y + 9, 22, closeModes, { h: 22, fill: '#5a64a8' });
+  btns.push({ x, y, w, h, f: () => {} }, { x: 0, y: 0, w: VW, h: VH, f: closeModes });
+}
 function drawModes() {
   veil('rgba(52,40,110,.5)'); btns = [];
+  if (VH > VW * 1.2 && VH > 320) {
+    const z = Math.max(1, Math.floor(VW / 310)), was = [S, VW, VH, In.mx, In.my]; // small phones: draw the pop-up at double size so it fills the width
+    S *= z; VW /= z; VH /= z; In.mx /= z; In.my /= z; cx.setTransform(S, 0, 0, S, 0, 0); drawModesTall();
+    [S, VW, VH, In.mx, In.my] = was; cx.setTransform(S, 0, 0, S, 0, 0); for (const b of btns) { b.x *= z; b.y *= z; b.w *= z; b.h *= z; } return;
+  }
   const w = Math.min(VW - 12, 316), h = 138, x = (VW - w) / 2, y = (VH - h) / 2 + Math.max(0, 0.12 - (G.t - G.modeT)) * 60, n = MODES.length, cw = (w - 20 - (n - 1) * 6) / n, cy = y + 48;
   panel(x, y, w, h); const moved = In.mx !== modeMx || In.my !== modeMy; modeMx = In.mx; modeMy = In.my; // the mouse only takes over from the keys when it moves
   MODES.forEach((m, i) => { const bx = x + 10 + i * (cw + 6); if (moved && over(bx, cy, cw, 62)) modeAt = i; });
@@ -156,7 +178,7 @@ const newDrawTitle = function () {
 };
 const _update = update; update = function (dt) {
   if (G.state !== 'title') { modesOpen = false; return _update(dt); }
-  const H = In.hit, n = MODES.length, go = H.Enter || H.Space, step = (H.ArrowRight || H.KeyD ? 1 : 0) - (H.ArrowLeft || H.KeyA ? 1 : 0); G.t += dt;
+  const H = In.hit, n = MODES.length, go = H.Enter || H.Space, step = (H.ArrowRight || H.KeyD || (modesOpen && (H.ArrowDown || H.KeyS)) ? 1 : 0) - (H.ArrowLeft || H.KeyA || (modesOpen && (H.ArrowUp || H.KeyW)) ? 1 : 0); G.t += dt;
   if (!modesOpen) { if (step) G.sel = (G.sel + step + HEROES.length) % HEROES.length; if (go) openModes(); return; }
   if (step) { modeAt = (modeAt + step + n) % n; Snd.play('pop'); }
   for (let i = 0; i < n; i++) if (H['Digit' + (i + 1)]) return startMode(i);
