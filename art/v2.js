@@ -81,8 +81,8 @@ function tulip2(g) {
   rows(g, 15, '#f7c7a0', '5-15,5-15,6-14,6-14,7-13,7-13'); rows(g, 15, '#d28a86', '5-7,5-7,6-7,6-7,7-8,7-8'); g.rect(5, 15, 11, 1, '#fff0d2');
 }
 function jam2(g) { rows(g, 1, '#fff0d2', '5-14,4-15,4-15,5-14'); rows(g, 3, '#e3b4c4', '4-15,5-14'); rows(g, 5, '#e8486a', '3-16,2-17,2-17,2-17,2-17,2-17,2-17,2-17,2-17,3-16,4-15'); rows(g, 5, '#a62a5e', '3-5,2-4,2-4,2-4,2-4,2-4,2-4,2-5,2-6,3-16,4-15'); g.rect(7, 8, 8, 5, '#fff0d2').rect(9, 9, 1, 2, '#e8486a').rect(12, 9, 1, 2, '#e8486a').rect(10, 10, 2, 2, '#e8486a'); }
-function corner2() {
-  const W = 224, H = 126, g = new Pix(W, H), puff = (list, c) => list.forEach(([x, y, a, b]) => g.ell(x, y, a, b, c)),
+function corner2(big) { // big = a 300 x 210 room with nobody in it
+  const W = big ? 300 : 224, H = big ? 210 : 126, g = new Pix(W, H), puff = (list, c) => list.forEach(([x, y, a, b]) => g.ell(x, y, a, b, c)),
     // a wash of colour: a flat patch whose ends trail off in a few brush strokes
     wash2 = (list, c) => list.forEach(([x, y, a, b], n) => { g.ell(x, y, a, b, c); for (let j = -b + 2; j < b - 1; j += 3) { const e = Math.round(a * Math.sqrt(1 - j * j / (b * b))), l = 4 + (j * 5 + n * 7 + 90) % 7, s = (j + n + 30) % 2 ? 1 : -1; g.rect(Math.round(x + s * (e + l / 2) - l / 2), Math.round(y + j), l, 1, c); g.rect(Math.round(x + s * (e + l + 4)), Math.round(y + j), 2, 1, c); } });
   g.rect(0, 0, W, H, '#8fd8ea'); puff([[60, 4, 30, 5], [170, 2, 34, 5]], '#b5e8ee');
@@ -99,8 +99,9 @@ function corner2() {
   for (const [x, y, r] of [[113, 36, 8], [104, 47, 9], [116, 59, 9], [100, 74, 10], [116, 90, 10], [104, 106, 11]]) g.ell(x, y + 1.5, r, r * 0.42, '#8fc6cc').ell(x, y, r, r * 0.42, '#f3f3e2');
   for (const [x, y] of [[36, 48], [150, 72], [60, 100], [206, 84], [176, 42], [80, 42], [136, 112]]) g.rect(x, y, 1, 2, '#5fb39c').rect(x + 2, y - 1, 1, 3, '#5fb39c').rect(x + 4, y, 1, 2, '#5fb39c');
   for (const [x, y] of [[28, 66], [190, 70], [134, 44], [86, 98]]) g.rect(x, y, 3, 1, '#ffffff').rect(x + 1, y - 1, 1, 3, '#ffffff').set(x + 1, y, '#ffc64a');
+  if (big) { puff([[300, 14, 34, 16], [270, 18, 18, 11]], '#e3d3f0'); puff([[302, 11, 31, 12], [272, 15, 15, 7]], '#fff6ea'); wash2([[230, 150, 44, 11], [70, 170, 46, 11], [150, 196, 40, 8]], '#d9f5e2'); wash2([[256, 186, 30, 6], [36, 140, 26, 5]], '#a9dcd6'); for (const [x, y, r] of [[114, 122, 11], [102, 140, 11], [114, 158, 12], [104, 178, 12]]) g.ell(x, y + 1.5, r, r * 0.42, '#8fc6cc').ell(x, y, r, r * 0.42, '#f3f3e2'); for (const [x, y] of [[20, 120], [160, 140], [270, 110], [216, 176], [60, 190], [196, 130]]) g.rect(x, y, 1, 2, '#5fb39c').rect(x + 2, y - 1, 1, 3, '#5fb39c').rect(x + 4, y, 1, 2, '#5fb39c'); }
   const put = (f, w, h, x, y, s) => { const q = new Pix(w, h); f(q); g.ell(x, y, s, s * 0.24, '#8fc6cc'); let b = h; while (b && !q.d.slice((b - 1) * w, b * w).some(Boolean)) b--; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = q.get(i, j); if (c) g.set(Math.round(x - w / 2) + i, y - b + j + 1, c); } };
-  put(tulip2, 21, 22, 24, 52, 8); put(jam2, 20, 17, 206, 56, 9); put(shroom2, 36, 32, 168, 72, 14); put(carrie2, 46, 50, 78, 92, 13); put(gummy2, 34, 30, 160, 110, 16); put(mochi2, 48, 48, 30, 108, 13);
+  if (big) { put(tulip2, 21, 22, 22, 62, 8); put(jam2, 20, 17, 278, 66, 9); put(tulip2, 21, 22, 276, 124, 8); const fr = []; for (let i = 0; i < 11; i++) fr.push([i * 30, 214 + (i * 7) % 4, 20, 11 + (i * 5) % 3]); puff(fr, '#e3d3f0'); puff(fr.map(([x, y, a, b]) => [x + 2, y + 2, a - 2, b - 1]), '#fff6ea'); return g; } put(tulip2, 21, 22, 24, 52, 8); put(jam2, 20, 17, 206, 56, 9); put(shroom2, 36, 32, 168, 72, 14); put(carrie2, 46, 50, 78, 92, 13); put(gummy2, 34, 30, 160, 110, 16); put(mochi2, 48, 48, 30, 108, 13);
   const front = [[4, 128, 22, 12], [34, 131, 20, 11], [66, 129, 20, 10], [98, 132, 18, 9], [130, 130, 20, 10], [162, 132, 20, 11], [194, 129, 20, 11], [222, 127, 16, 13]]; puff(front, '#e3d3f0'); puff(front.map(([x, y, a, b]) => [x + 2, y + 2, a - 2, b - 1]), '#fff6ea');
   return g;
 }
