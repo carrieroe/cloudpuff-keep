@@ -4,7 +4,9 @@ A cute roguelike shooter in a soft, storybook pixel style. Pick a hero, clear th
 
 ## Play
 
-Open `index.html` in a browser. There is nothing to install or build.
+**Windows app:** download `CloudpuffKeep.exe` from the [latest release](https://github.com/carrieroe/cloudpuff-keep/releases/latest) and double-click it. There is nothing to install. The app is not code-signed, so Windows may show "Windows protected your PC" the first time. Only continue (More info, then Run anyway) if you got it from that page.
+
+**Any computer:** download the project and open `index.html` in a browser.
 
 | Action | Keys |
 | --- | --- |
@@ -39,3 +41,10 @@ Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is sy
 | `js/render.js`, `js/ui.js` | Drawing the world, menus and controls |
 | `js/audio.js` | Sound effects and music |
 | `tools/serve.pl` | Optional local test server (needs Perl) |
+| `tools/windows/` | Builds the Windows app: `powershell -ExecutionPolicy Bypass -File tools\windows\build.ps1` |
+
+## About the Windows app
+
+- It runs without administrator rights and opens the game in its own window, using Microsoft Edge (or Chrome).
+- The game page has a security policy that blocks it from making internet connections. Edge itself may still contact Microsoft's servers, as it normally does.
+- It writes only to `%LOCALAPPDATA%\CloudpuffKeep` (the game files, plus a separate browser profile with your best score). To remove it, delete that folder and the `.exe`.

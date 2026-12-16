@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- Draws the app icon from the game's own art. build.ps1 reads the PNG out of #out. -->
+<html><head><meta charset="utf-8"></head><body>
+<canvas id="game"></canvas>
+<script src="../../js/sprites.js"></script>
+<script src="../../js/storybook.js"></script>
+<script src="../../js/cast.js"></script>
+<script src="../../js/audio.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/dungeon.js"></script>
+<script src="../../js/enemies.js"></script>
+<script src="../../js/game.js"></script>
+<script src="../../js/fx.js"></script>
+<script src="../../js/combos.js"></script>
+<script src="../../js/render.js"></script>
+<script src="../../js/ui.js"></script>
+<pre id="out"></pre>
+<script>
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const N = 51, px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x * 5, y * 5, w * 5, h * 5); };
+  const inside = (x, y) => { const r = 9, dx = Math.max(r - x - 0.5, x + 0.5 - (N - r), 0), dy = Math.max(r - y - 0.5, y + 0.5 - (N - r), 0); return dx * dx + dy * dy <= r * r; };
+  const puffs = [[6, 44, 11], [20, 48, 12], [34, 47, 12], [47, 42, 11], [44, 30, 6]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (inside(x, y)) {
+    const cloud = puffs.some(([a, b, r]) => Math.hypot(x - a, y - b) < r);
+    const shade = puffs.some(([a, b, r]) => Math.hypot(x - a, y - b - 5) < r);
+    px(x, y, 1, 1, cloud ? (shade ? '#f3ecd2' : '#fff8e0') : '#55c8f7');
+  }
+  g.drawImage(SPR.hero.witch.f[0], 6 * 5, 5 * 5, 38 * 5, 42 * 5);
+  document.getElementById('out').textContent = 'PNG:' + c.toDataURL('image/png').split(',')[1] + ':END';
+}
+</script>
+</body></html>
