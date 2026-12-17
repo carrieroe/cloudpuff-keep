@@ -1,5 +1,5 @@
 'use strict';
-// New-look test copy: every floor has weather of its own. It rolls in, stays a little while and moves on, and it changes how the floor plays.
+// The new look: every floor has weather of its own. It rolls in, stays a little while and moves on, and it changes how the floor plays.
 
 // tint: what the light turns to. say: one line the first time it happens. snd: pitch and loudness of the sound it makes
 const WEATHER = [

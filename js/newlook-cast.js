@@ -1,5 +1,5 @@
 'use strict';
-// New-look test copy, part 1: turns the sprite-sheet drawings (v5.js, v6.js) into animated game sprites.
+// The new look, part 1: turns the sprite drawings (newlook-v5.js, newlook-v6.js) into animated game sprites.
 // The new art is drawn on a finer grid than the old. A = screen pixels per art pixel, always whole, so nothing blurs.
 const artA = () => Math.max(1, Math.round(S * 2 / 3)), artK = () => artA() / S;
 const art = (w, h, f) => { const g = new Pix(w, h); f(g); const c = g.canvas(); c.art = true; return c; };

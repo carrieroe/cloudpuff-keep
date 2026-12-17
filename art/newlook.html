@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, the rest of the cast</title>
 <style>body{margin:0;background:#f7ecdf}canvas{display:block;image-rendering:pixelated}#game{display:none}</style>
 <canvas id="game"></canvas><canvas id="c"></canvas>
-<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script>const S = 3;</script><script src="v2.js"></script><script src="v5.js"></script><script src="v5-cellar.js"></script><script src="v6.js"></script><script src="newlook-cast.js"></script><script src="newlook-mobs.js"></script><script src="newlook-bosses.js"></script><script src="newlook-items.js"></script>
+<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script>const S = 3;</script><script src="../js/newlook-v2.js"></script><script src="../js/newlook-v5.js"></script><script src="../js/newlook-v5-cellar.js"></script><script src="../js/newlook-v6.js"></script><script src="../js/newlook-cast.js"></script><script src="../js/newlook-mobs.js"></script><script src="../js/newlook-bosses.js"></script><script src="../js/newlook-items.js"></script>
 <script>
 const q = new URLSearchParams(location.search), x = document.getElementById('c').getContext('2d'), W = 1400; x.canvas.width = W; x.canvas.height = 1300; x.imageSmoothingEnabled = false; x.fillStyle = q.get('bg') || '#f7ecdf'; x.fillRect(0, 0, W, 1300);
 let X = 8, Y = 8, H = 0; const put = (c, m) => { if (X + c.width * m > W) { X = 8; Y += H + 8; H = 0; } x.drawImage(c, X, Y, c.width * m, c.height * m); X += c.width * m + 10; H = Math.max(H, c.height * m); };

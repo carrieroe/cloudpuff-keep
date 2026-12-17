@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, new shapes</title>
 <style>body{margin:0;background:#f7ecdf}canvas{display:block;image-rendering:pixelated}</style>
-<canvas id="c"></canvas><script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script src="v2.js"></script><script src="v5.js"></script><script src="v5-cellar.js"></script><script src="v6.js"></script>
+<canvas id="c"></canvas><script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script src="../js/newlook-v2.js"></script><script src="../js/newlook-v5.js"></script><script src="../js/newlook-v5-cellar.js"></script><script src="../js/newlook-v6.js"></script>
 <script>
 const x = document.getElementById('c').getContext('2d'); x.canvas.width = 1200; x.canvas.height = 1480; x.imageSmoothingEnabled = false; x.fillStyle = '#f7ecdf'; x.fillRect(0, 0, 1200, 1480);
 const z = (p, X, Y, m) => x.drawImage(p.canvas(), X, Y, p.w * m, p.h * m);

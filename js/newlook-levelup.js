@@ -1,5 +1,5 @@
 'use strict';
-// New-look test copy: the level-up page. Every treat is a little character of its own, sitting in a painted storybook card.
+// The new look: the level-up page. Every treat is a little character of its own, sitting in a painted storybook card.
 
 // --- the treats, 60 x 60 art pixels, lit from the upper left like everything else ------------------------------------------
 // four soft tones from light to deep, then the outline

@@ -1,5 +1,5 @@
 'use strict';
-// New-look monsters for floors 2 to 6. Same patch painting as v6.js. V5.fr is the frame (0 to 3) and V5.mood the expression, so a
+// New-look monsters for floors 2 to 6. Same patch painting as newlook-v6.js. V5.fr is the frame (0 to 3) and V5.mood the expression, so a
 // drawing can move its own parts (wings, flames, tails) and pull its own faces.
 const fr = a => a[V5.fr || 0];
 const starP = (cx, cy, R, r, n = 5, rot = 0) => { const p = []; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + rot + i * Math.PI / n, q = i % 2 ? r : R; p.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); } return p; };

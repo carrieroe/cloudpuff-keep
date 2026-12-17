@@ -1,6 +1,6 @@
 'use strict';
-// New-look test copy: the game's drawing functions, taught about the finer pixel grid, and the start-up that swaps the art in.
-// The rules that differ from the real game live in newlook-rooms.js and newlook-weather.js.
+// The new look: the game's drawing functions, taught about the finer pixel grid, and the start-up that swaps the art in.
+// The rules added since 1.1 live in newlook-rooms.js and newlook-weather.js.
 // --- drawing functions that must scale the new art --------------------------------------------------------
 const cardK = img => Math.max(1, Math.floor(43 * S / img.tall)) / S; // hero cards on the title screen: whole pixels, and always inside the box
 const kOf = img => !img.art ? 1 : G.state === 'title' && img.tall ? cardK(img) : artK();
@@ -300,4 +300,4 @@ buildUpper = function () {
   drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = function () { drawForecast(); newDrawHud(); }; drawLevelUp = newDrawLevelUp; // ui.js has loaded by now
   for (const id of NEW_FOES) SPR.foe[id] = lazyPoses(id); for (const id of NEW_BOSSES) SPR.boss[id] = lazyPoses(id);
 };
-saveBest = won => addScore(won); // the test copy keeps its own scoreboard and never touches the real game's best run
+const _saveBest = saveBest; saveBest = won => { _saveBest(won); addScore(won); }; // the title shows the best run, the end screen the scoreboard

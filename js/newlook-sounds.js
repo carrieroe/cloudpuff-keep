@@ -1,5 +1,5 @@
 'use strict';
-// New-look test copy: every weapon has a firing sound of its own, synthesised from scratch like the rest of the game's sound.
+// The new look: every weapon has a firing sound of its own, synthesised from scratch like the rest of the game's sound.
 // Pitched parts stick to the notes C D E G A, which every floor's song is built on, so firing never clashes with the music.
 const SHOTFX = (() => {
   const some = (a, b) => a + Math.random() * (b - a), NOTES = [0, 2, 4, 7, 9, 12, 14, 16], hz = (n, up = 0) => 261.63 * Math.pow(2, (NOTES[n % 8] + 12 * (up + Math.floor(n / 8))) / 12);

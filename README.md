@@ -35,6 +35,24 @@ Pick a difficulty next to the Play button (or with the up and down keys on the t
 
 Glitter champions wear a little crown. They are bigger and tougher, burst into a ring of shots and drop extra candy. A red circle on the floor means something is about to land there, so step out of it.
 
+## Surviving a floor
+
+Fight rooms are laid out as shrines, ruins, ponds, stone circles, meadows or groves, and the scenery matters:
+
+- **Cover:** statues, rocks, standing stones and trees stop everybody's shots. Ruined walls crumble, and you can hop over them.
+- **Tall grass:** foes lose sight of you and search around. Firing, or letting one come close, gives you away.
+- **Water:** it slows you down, ice is slippery, and the charged puddles on the last floor sting.
+- **Weather:** every floor has its own. It rolls in, changes how the floor plays and moves on, except during boss fights.
+
+| Floor | Weather | What it does |
+| --- | --- | --- |
+| 1 | Spring shower | Orbs slow down, and grass hides you better |
+| 2 | Sea breeze | Pushes everything along, so shelter behind rocks |
+| 3 | Moon mist | Faraway foes lose sight of you |
+| 4 | Snow flurry | Slippery ground, slower foes |
+| 5 | Whirling leaves | Whirlwinds swallow orbs, then spit them out |
+| 6 | Thunderstorm | Lightning strikes the marked circles, foes included |
+
 ## Code
 
 Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is synthesised, so there are no image or audio files.
@@ -42,8 +60,6 @@ Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is sy
 | File | What it holds |
 | --- | --- |
 | `js/data.js` | Heroes, weapons, items, buffs, combos and difficulty settings (start here to change balance) |
-| `js/cast.js` | Heroes, monsters and bosses art |
-| `js/storybook.js` | Carrie, clouds and palm trees art |
 | `js/sprites.js` | Drawing tools, weapons, icons, props, floor themes and font |
 | `js/enemies.js` | Monster and boss behaviour |
 | `js/upper.js` | Floors 4 to 6: themes, music, monsters and bosses (add new floors here) |
@@ -53,6 +69,13 @@ Plain JavaScript on an HTML canvas. All art is drawn in code and all sound is sy
 | `js/fx.js` | Particles and monster animation |
 | `js/render.js`, `js/ui.js` | Drawing the world, menus and controls |
 | `js/audio.js` | Sound effects and music |
+| `js/newlook-world.js` | The new look: drawing the world, the scoreboard, and the start-up that swaps the new art in |
+| `js/newlook-rooms.js`, `js/newlook-weather.js` | Cover, tall grass, water and weather (these change how the game plays) |
+| `js/newlook-cast.js`, `-mobs`, `-bosses`, `-items`, `-v2`, `-v5`, `-v5-cellar`, `-v6` | Heroes, monsters, bosses, weapons and treats art |
+| `js/newlook-floors.js`, `-title`, `-light`, `-puffs`, `-levelup` | Floors, title screen, light, dust and the level-up cards |
+| `js/newlook-music.js`, `js/newlook-sounds.js` | Title music and weapon sounds |
+| `js/cast.js`, `js/storybook.js` | The first version's art, partly still used as a base |
+| `art/` | Sprite sheets and style studies, not part of the game |
 | `tools/serve.pl` | Optional local test server (needs Perl) |
 | `tools/windows/` | Windows app: launcher, icon and build scripts (`build.ps1` on Windows, `build.sh` on Linux) |
 | `tools/linux/` | Linux package: launcher and build script |

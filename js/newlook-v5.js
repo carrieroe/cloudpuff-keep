@@ -1,6 +1,6 @@
 'use strict';
 // Fifth pass, pixel art again. One pixel grid, hard edges, no blending: every form is painted in three to five flat patches whose hue
-// drifts (yellow to coral to magenta), with a one pixel line in a deeper shade of its own colour. Uses rows() from v2.js.
+// drifts (yellow to coral to magenta), with a one pixel line in a deeper shade of its own colour. Uses rows() from newlook-v2.js.
 const M5 = (g, f) => { const m = new Pix(g.w, g.h); f(m); return m; };
 const R5 = (cx, cy, rx, ry, p = 2.4) => m => { for (let y = Math.max(0, Math.floor(cy - ry)); y < m.h && y <= cy + ry; y++) { const v = Math.abs((y + 0.5 - cy) / ry) ** p; if (v <= 1) for (let x = Math.max(0, Math.floor(cx - rx)); x < m.w && x <= cx + rx; x++) if (Math.abs((x + 0.5 - cx) / rx) ** p + v <= 1) m.d[y * m.w + x] = 1; } };
 const C5 = pts => m => m.curve(pts, 1);

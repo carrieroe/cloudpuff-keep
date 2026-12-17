@@ -1,5 +1,5 @@
 'use strict';
-// New-look test copy: soft puffs under the hero's feet and little sparkles where shots land. Looks only, no game rules.
+// The new look: soft puffs under the hero's feet and little sparkles where shots land. Looks only, no game rules.
 // They live in a list of their own, so they can never crowd out the game's other effects.
 const POOF = { list: [], foot: 0, land: 0, hit: null, pics: {} };
 // what each floor kicks up: the puff's light and shade, then a small accent [colour, shape]

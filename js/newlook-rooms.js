@@ -1,8 +1,8 @@
 'use strict';
-// New-look test copy: things to hide behind, hide in and watch out for. Unlike the other art files, this one does change how rooms play.
+// The new look: things to hide behind, hide in and watch out for. Unlike the other art files, this one does change how rooms play.
 // Cover stops everybody's shots. Ruined walls crumble, and can be hopped over. Tall grass hides whoever keeps quiet. Water differs per floor.
 
-// Kuma's popcorn reaches about 40% further than in the real game: it flies faster, in a tighter puff, so shots from further back still land
+// Kuma's popcorn reaches about 40% further than its entry in data.js says: it flies faster, in a tighter puff, so shots from further back still land
 Object.assign(GUNS.popcorn, { spd: 300, life: 0.69, spread: 0.28 });
 
 // stone: light to deep, then outline. moss: what grows (or settles) on it. grass: deep to light, then the tips. water: rim, deep, middle, light
