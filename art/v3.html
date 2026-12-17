@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, new look, small and round</title>
+<style>body{margin:0;background:#fbf3e4}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas>
+<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script src="../js/newlook-v2.js"></script><script src="v3.js"></script>
+<script>
+const cv = document.getElementById('c'), x = cv.getContext('2d'); cv.width = 1200; cv.height = 1180; 
+const still = location.search.includes('still'), scene = corner2(true).canvas();
+const put = (c, X, Y, m) => x.drawImage(c, Math.round(X), Math.round(Y - c.height * m), c.width * m, c.height * m);
+function paint(now) {
+  const t = still ? 0 : now / 1000, w = still ? 0 : Math.floor(t * 6) % 4, i = still ? 0 : Math.floor(t * 3) % 2; x.imageSmoothingEnabled = false; x.fillStyle = '#fbf3e4'; x.fillRect(0, 0, 1200, 1180);
+  ['carrie', 'mochi', 'purrin', 'kuma'].forEach((k, n) => { put(draw3(k, w), 14 + n * 152, 180, 4.6 | 0 || 4); put(draw3(k, w, false), 620 + n * 146, 180, 4); });
+  ['gummy', 'onigiri', 'shroom', 'batty', 'chick'].forEach((k, n) => { put(draw3(k, i), 8 + n * 118, 310, 4); put(draw3(k, i, false), 612 + n * 118, 310, 4); });
+  x.fillStyle = '#e6d6e6'; x.fillRect(598, 20, 3, 296);
+  const s = 4, oy = 338; x.drawImage(scene, 0, oy, 300 * s, 210 * s);
+  const at = (k, X, Y, f) => { const c = draw3(k, f), r = k === 'batty' ? 8 : c.width * 0.36; x.fillStyle = '#8fc6cc'; for (let j = -2; j <= 2; j++) { const q = Math.round(r * Math.sqrt(1 - j * j / 6.3)); x.fillRect((X - q) * s, oy + (Y + j) * s, q * 2 * s, s); } put(c, (X - (c.width >> 1)) * s, oy + (Y + 1 - (k === 'batty' ? 8 : 0)) * s, s); };
+  [['batty', 196, 78, i], ['onigiri', 62, 88, i], ['carrie', 130, 112, w], ['shroom', 214, 122, i], ['purrin', 84, 142, w], ['chick', 254, 148, i], ['mochi', 42, 168, w], ['gummy', 178, 166, i], ['kuma', 128, 180, w]].forEach(a => at(...a));
+  if (!still) requestAnimationFrame(paint);
+}
+paint(0);
+</script></html>

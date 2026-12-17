@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Cloudpuff Keep, new look, second try</title>
+<style>body{margin:0;background:#3e2d4c}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c"></canvas>
+<script src="../js/sprites.js"></script><script src="../js/storybook.js"></script><script src="../js/newlook-v2.js"></script>
+<script>
+const cv = document.getElementById('c'), x = cv.getContext('2d'); cv.width = 1152; cv.height = 1004; x.imageSmoothingEnabled = false;
+x.fillStyle = '#3e2d4c'; x.fillRect(0, 0, 1152, 1004);
+const M = 6; [[carrie2, 46, 50, 6], [mochi2, 48, 48, 54], [gummy2, 34, 30, 110], [shroom2, 36, 32, 150]].forEach(([f, w, h, X]) => { const g = new Pix(w, h); f(g); let b = h; while (!g.d.slice((b - 1) * w, b * w).some(Boolean)) b--; x.drawImage(g.canvas(), X * M, (54 - b) * M, w * M, h * M); });
+x.drawImage(corner2().canvas(), 16, 352, 1120, 630);
+</script></html>
