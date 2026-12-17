@@ -2,6 +2,9 @@
 // New-look test copy: things to hide behind, hide in and watch out for. Unlike the other art files, this one does change how rooms play.
 // Cover stops everybody's shots. Ruined walls crumble, and can be hopped over. Tall grass hides whoever keeps quiet. Water differs per floor.
 
+// Kuma's popcorn reaches about 40% further than in the real game: it flies faster, in a tighter puff, so shots from further back still land
+Object.assign(GUNS.popcorn, { spd: 300, life: 0.69, spread: 0.28 });
+
 // stone: light to deep, then outline. moss: what grows (or settles) on it. grass: deep to light, then the tips. water: rim, deep, middle, light
 const KITS = [
   { stone: ['#f4f0e8', '#d0cadc', '#a09cc4', '#7470a4', '#46407c'], moss: ['#b4dc70', '#5cb474', '#2e7c84'], grass: ['#2e7c74', '#42a07c', '#7cc86c', '#c4e478', '#fff0f8'], water: ['#e8fcf0', '#5c9cd4', '#7cc4e4', '#b0e8f0'], pool: 'wade', who: 'bunny' },
