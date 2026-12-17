@@ -59,6 +59,7 @@ drawWorld = function () {
   else if (aw > 0 && ah > 0) cx.drawImage(L.img, ax, ay, aw, ah, ax, ay, aw, ah);
   const on = (x, y, m = 40) => x > vx - m && x < vx + VW + m && y > vy - m && y < vy + VH + m;
   if (L.lock) for (const [x, y] of L.lock.doors) L.look !== undefined ? spr(decorOf(L.look).gateC, (x + 0.5) * TS, (y + 1) * TS + 2) : cx.drawImage(SPR.prop.gateH, x * TS, y * TS);
+  if (L.look !== undefined) drawPoofs(true);
   if (G.portal) center(SPR.prop.portal[Math.floor(G.t * 6) % 4], G.portal.x, G.portal.y);
   for (const z of G.zones) {
     const q = 1 - z.t / z.T; cx.fillStyle = 'rgba(255,47,109,.2)'; cx.beginPath(); cx.arc(z.x, z.y, z.r, 0, TAU); cx.fill();
@@ -90,6 +91,7 @@ drawWorld = function () {
   for (const b of G.eb) if (on(b.x, b.y, 14)) center(b.img, b.x, b.y);
   applyGlow(L);
   for (const f of G.fx) drawFx(f);
+  drawPoofs(false);
   if (G.state === 'play' && G.near) drawPrompt(G.near);
   cx.restore();
 };
