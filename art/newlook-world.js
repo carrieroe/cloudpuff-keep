@@ -1,6 +1,6 @@
 'use strict';
 // New-look test copy: the game's drawing functions, taught about the finer pixel grid, and the start-up that swaps the art in.
-// No game rules change here.
+// The rules that differ from the real game live in newlook-rooms.js and newlook-weather.js.
 // --- drawing functions that must scale the new art --------------------------------------------------------
 const cardK = img => Math.max(1, Math.floor(43 * S / img.tall)) / S; // hero cards on the title screen: whole pixels, and always inside the box
 const kOf = img => !img.art ? 1 : G.state === 'title' && img.tall ? cardK(img) : artK();
@@ -59,7 +59,7 @@ drawWorld = function () {
   else if (aw > 0 && ah > 0) cx.drawImage(L.img, ax, ay, aw, ah, ax, ay, aw, ah);
   const on = (x, y, m = 40) => x > vx - m && x < vx + VW + m && y > vy - m && y < vy + VH + m;
   if (L.lock) for (const [x, y] of L.lock.doors) L.look !== undefined ? spr(decorOf(L.look).gateC, (x + 0.5) * TS, (y + 1) * TS + 2) : cx.drawImage(SPR.prop.gateH, x * TS, y * TS);
-  if (L.look !== undefined) drawPoofs(true);
+  if (L.look !== undefined) { drawPools(L, on); drawPoofs(true); }
   if (G.portal) center(SPR.prop.portal[Math.floor(G.t * 6) % 4], G.portal.x, G.portal.y);
   for (const z of G.zones) {
     const q = 1 - z.t / z.T; cx.fillStyle = 'rgba(255,47,109,.2)'; cx.beginPath(); cx.arc(z.x, z.y, z.r, 0, TAU); cx.fill();
@@ -73,9 +73,9 @@ drawWorld = function () {
   for (const r of L.rooms) if (r.seen) for (const q of r.props) if (on(q.x, q.y)) list.push([q.y, drawProp, q]);
   for (const it of G.items) if (on(it.x, it.y) && (!it.room || it.room.seen)) list.push([it.y, drawItem, it]);
   for (const e of G.foes) list.push([e.y, drawFoe, e]);
-  list.push([G.p.y, drawPlayer]);
+  list.push([G.p.y, drawPlayer]); if (L.look !== undefined) listGrass(L, on, list);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f, o]) => f(o));
-  LIT.on = false; applyLight(L); drawDust(L);
+  LIT.on = false; applyLight(L); drawDust(L); drawMist(L);
 
   // sky covers everything not discovered yet
   const cover = (x, y, w, h, a) => {
@@ -91,7 +91,7 @@ drawWorld = function () {
   for (const b of G.eb) if (on(b.x, b.y, 14)) center(b.img, b.x, b.y);
   applyGlow(L);
   for (const f of G.fx) drawFx(f);
-  drawPoofs(false);
+  drawPoofs(false); drawWeather(L); drawHush();
   if (G.state === 'play' && G.near) drawPrompt(G.near);
   cx.restore();
 };
@@ -297,7 +297,7 @@ buildCast = () => {}; // the old characters are not used here, and drawing them 
 
 buildUpper = function () {
   buildNewCast(); buildTreats();
-  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = newDrawHud; drawLevelUp = newDrawLevelUp; // ui.js has loaded by now
+  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = function () { drawForecast(); newDrawHud(); }; drawLevelUp = newDrawLevelUp; // ui.js has loaded by now
   for (const id of NEW_FOES) SPR.foe[id] = lazyPoses(id); for (const id of NEW_BOSSES) SPR.boss[id] = lazyPoses(id);
 };
 saveBest = won => addScore(won); // the test copy keeps its own scoreboard and never touches the real game's best run

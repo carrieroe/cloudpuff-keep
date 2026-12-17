@@ -1,6 +1,6 @@
 'use strict';
 // New-look floors: colours, walls and scenery for all six places, and the painter that turns a floor plan into pictures.
-// No game rules change here. Rooms are painted straight into pixel buffers, one at a time, the first time they are needed.
+// Rooms are painted straight into pixel buffers, one at a time, the first time they are needed.
 const u32 = c => { const n = parseInt(c.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; };
 const hash = (x, y, n = 0) => { let h = (x * 374761393 + y * 668265263 + n * 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 
@@ -20,7 +20,7 @@ const puffs = (...a) => { for (const _ of puffSteps(...a)); };
 // ground: five tones, warm middle to cool edge. wall: clouds or leaves round the room. back: a second bank behind it. inner: walls inside a room.
 // bits: little dabs on the inner walls (and on the outer wall when leafy). sky: what lies beyond the floor. seam: paving, as [width, height]
 const LOOKS = [
-  { ground: ['#e0f2b4', '#c6eab4', '#a8deb8', '#8accbc', '#74b8c0'], wall: ['#7a6cc4', '#b8a0e8', '#ecc8e6', '#ffece4', '#fffcf2'], back: ['#6c66be', '#968ce0', '#b8a4ea', '#d8b8ee'], inner: ['#23606a', '#2e7c84', '#42a07c', '#84c86c', '#b4dc70'], bits: ['#d4ec7c', '#36947c'], sky: ['#858adc', '#7a80d4', '#9696e4', '#a8a2ea', '#bcb0f0', '#fff0b8'], gate: ['#ffd0dc', '#ff9cb8', '#e8689c', '#a84894', '#70245c'] },
+  { ground: ['#dcf09c', '#bce490', '#98d48c', '#74bc8c', '#5ca494'], wall: ['#7a6cc4', '#b8a0e8', '#ecc8e6', '#ffece4', '#fffcf2'], back: ['#6c66be', '#968ce0', '#b8a4ea', '#d8b8ee'], inner: ['#23606a', '#2e7c84', '#42a07c', '#84c86c', '#b4dc70'], bits: ['#d4ec7c', '#36947c'], sky: ['#858adc', '#7a80d4', '#9696e4', '#a8a2ea', '#bcb0f0', '#fff0b8'], gate: ['#ffd0dc', '#ff9cb8', '#e8689c', '#a84894', '#70245c'] },
   { ground: ['#fff2c4', '#ffe6a8', '#fbd294', '#f0b88c', '#dea08c'], wall: ['#1f5c64', '#2c8478', '#4cb07c', '#98d870', '#dcf08c'], back: ['#3494c4', '#70d0e4', '#b4f0ec', '#f4fffa'], inner: ['#883c6c', '#d4608c', '#f88c94', '#ffbca4', '#ffe4c8'], bits: ['#fff0d8', '#c8507c'], leafy: ['#c4ec7c', '#36947c'], sky: ['#3cacd8', '#34a0d0', '#48b8dc', '#5cc8e0', '#7cdce8', '#f0fffc'], waves: 1, gate: ['#ffe0b8', '#ffb088', '#f07870', '#b84470', '#742048'] },
   { ground: ['#dcd4fc', '#c0b8f4', '#a29ee8', '#868ad8', '#7074c4'], wall: ['#1c1c50', '#383884', '#5450ac', '#8078d0', '#bcacf0'], back: ['#18184a', '#2c2c6c', '#3c3c88', '#5450a4'], inner: ['#301c5c', '#543494', '#7c58c0', '#ac88e4', '#d8c0fc'], bits: ['#ffe890', '#48308c'], sky: ['#20224c', '#1c1e46', '#282a5c', '#30326c', '#3c3c7c', '#fff0b0'], stars: 1, gate: ['#fff6b0', '#ffd868', '#f4a050', '#b8604c', '#5c2c4c'] },
   { ground: ['#fffaf6', '#fdeaf0', '#f6d4e4', '#e2c0ea', '#c0b4ea'], wall: ['#8478c4', '#b4b0ec', '#d8d4f8', '#f4f0ff', '#ffffff'], back: ['#5c98c8', '#90d4dc', '#bcf0e0', '#ecfff0'], inner: ['#a03c7c', '#e0649c', '#fc98b8', '#ffc4d0', '#ffecec'], bits: ['#ffffff', '#8ce0f0'], sky: ['#94ccf0', '#88c0ec', '#a4d8f4', '#b8e4f8', '#d0f0fc', '#ffffff'], gate: ['#ffffff', '#d0f4fc', '#8cccf4', '#6c88d8', '#3c489c'] },
@@ -146,19 +146,69 @@ const PLANTS = [
   { inner: { len: 10, wid: 5, trim: { kind: 'star', c: ['#c8f4ff', '#fff4a0'], eye: '#ffffff', dark: '#1c4068', much: 0.45 } } },
 ];
 
+// --- tiles: six kinds of paving, each worked out once as a repeating pattern. Whole stones come and go, so paths have ragged, natural edges ---
+// face: three near shades, so no two neighbours look quite alike. lit and low: upper-left and lower-right edges. gap: what lies between. all: paved wall to wall, or only paths and a square in the middle
+const PAVE = [
+  { how: 'flag', size: [26, 21], face: ['#ece6e8', '#dcd6e4', '#ccc6de'], lit: '#fffcf4', low: '#a8a0cc', gap: '#68ac84' },
+  { how: 'slab', size: [30, 26], face: ['#fce4bc', '#f8d6a8', '#f2c698'], lit: '#fff6dc', low: '#dca084', gap: '#cc8c74' },
+  { how: 'flag', size: [17, 14], face: ['#a8a0e8', '#968edc', '#867ed0'], lit: '#bcb4f4', low: '#7068bc', gap: '#5c54a8', all: 1 },
+  { how: 'slab', size: [24, 20], face: ['#fffafc', '#fce4ee', '#e4ecfc'], lit: '#ffffff', low: '#dcc4e4', gap: '#c8b4e0', check: 1 },
+  { how: 'bone', size: [10, 10], face: ['#f8c490', '#eeae7c', '#e49c70'], lit: '#fcd4a4', low: '#d48c6c', gap: '#bc7460', all: 1 },
+  { how: 'brick', size: [30, 15], face: ['#b0b4e4', '#a0a4da', '#9094ce'], lit: '#c8ccf4', low: '#787cbc', gap: '#6460a4', all: 1 },
+];
+function pavePattern(look) { // per pixel: 0 gap, 1 to 3 face, 4 lit, 5 low, and how far it is to the middle of its stone
+  const T = PAVE[look]; if (T.t) return T; const [w, h] = T.size, W = w * (T.how === 'bone' ? 24 : 8), H = h * (T.how === 'bone' ? 24 : 10), n = W * H, id = new Int32Array(n), dx = new Int16Array(n), dy = new Int16Array(n), gap = new Float32Array(n), mod = (a, b) => ((a % b) + b) % b;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let cx, cy, e, q;
+    if (T.how === 'flag') { // rounded stones of uneven shape
+      let a = 1e9, b = 1e9; const gx = Math.floor(x / w), gy = Math.floor(y / h); for (let v = gy - 2; v <= gy + 2; v++) for (let u = gx - 2; u <= gx + 2; u++) { const U = mod(u, 8), V = mod(v, 10), X = (u + 0.5 + (hash(U, V, 51) - 0.5) * 0.66 + (V % 2) * 0.5 - 0.25) * w, Y = (v + 0.5 + (hash(U, V, 52) - 0.5) * 0.6) * h, d = Math.hypot(x - X, (y - Y) * w / h); if (d < a) { b = a; a = d; cx = X; cy = Y; q = V * 8 + U; } else if (d < b) b = d; } e = (b - a) * 0.55;
+    } else if (T.how === 'bone') { // herringbone, three long
+      const a = Math.floor(x / w), b = Math.floor(y / h), m = mod(a - b, 6), flat = m < 3, x0 = flat ? (a - m) * w : a * w, y0 = flat ? b * h : (b - (5 - m)) * h, lw = flat ? w * 3 : w, lh = flat ? h : h * 3; cx = x0 + lw / 2; cy = y0 + lh / 2; e = Math.min(x - x0, x0 + lw - 1 - x, y - y0, y0 + lh - 1 - y) + (x === x0 || y === y0 ? 0 : 1); q = mod(flat ? a - m : a, 24) * 31 + mod(flat ? b : b - 5 + m, 24) * 2 + (flat ? 1 : 0);
+    } else { // courses of slabs or bricks; some bricks run together, some split
+      const r = Math.floor(y / h), shift = T.how === 'brick' ? (r % 2) * (w >> 1) + (r % 5) * 4 : 0, X = mod(x - shift, W); let a = Math.floor(X / w), x0 = a * w, lw = w; if (T.how === 'brick') { const p = a >> 1, z = hash(p, r, 53), cut = Math.round(w * (0.7 + z * 0.8)); a = X - p * 2 * w < cut ? p * 2 : p * 2 + 1; x0 = p * 2 * w + (a % 2 ? cut : 0); lw = a % 2 ? w * 2 - cut : cut; }
+      const lx = X - x0, ly = y - r * h; cx = x + x0 + lw / 2 - X; cy = r * h + h / 2; e = Math.min(lx, lw - lx, ly, h - ly); const kx = Math.min(lx, lw - lx), ky = Math.min(ly, h - ly); if (kx + ky < 4) e = 0; q = r * 16 + a;
+    }
+    id[i] = q; dx[i] = Math.round(cx - x); dy[i] = Math.round(cy - y); gap[i] = e;
+  }
+  T.W = W; T.H = H; T.id = id; T.dx = dx; T.dy = dy; T.t = new Uint8Array(n); const r = T.how === 'flag' ? 1.1 : 1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // edges catch the light from the upper left
+    const i = y * W + x; if (gap[i] < r) continue; const side = (a, b) => { const j = mod(y + b, H) * W + mod(x + a, W); return gap[j] < r || id[j] !== id[i]; }, z = id[i], f = T.check ? ((z >> 4) + z) % 2 ? 2 + (hash(z, 1, 54) > 0.7 ? 1 : 0) : 1 : 1 + Math.floor(hash(z, 1, 54) * 3);
+    T.t[i] = side(-1, 0) || side(0, -1) ? 4 : side(1, 0) || side(0, 1) || side(0, 2) ? 5 : hash(x, y, 55) > 0.988 ? 5 : f;
+  }
+  for (let s = 0; s < 14; s++) { let x = Math.floor(hash(s, 1, 56) * W), y = Math.floor(hash(s, 2, 56) * H); for (let j = 0; j < 9; j++) { const i = mod(y, H) * W + mod(x, W); if (T.t[i]) T.t[i] = 5; const v = hash(s, j, 57); x += v < 0.6 ? 1 : 0; y += v > 0.35 ? 1 : 0; } } // a few hairline cracks
+  const th = LOOKS[look]; T.c = [0, 1, 2, 3, 4].map(k => [T.gap, ...T.face, T.lit, T.low].map(c => u32(mix(c, k === 0 ? '#fffbe0' : th.ground[4], [0.12, 0, 0.16, 0.3, 0.44][k])))); return T;
+}
+// bare ground between the stones: blades of grass, ripples in sand, or glints in snow. 1 is a tone lighter, 2 a tone darker
+const _wild = {};
+function wildPattern(look) {
+  if (_wild[look]) return _wild[look]; const N = 256, t = new Uint8Array(N * N), put = (x, y, c) => { t[((y % N) + N) % N * N + ((x % N) + N) % N] = c; }, thick = (x, y) => Math.sin(x * TAU / N * 2 + 1) + Math.sin(y * TAU / N * 3 + x * TAU / N) + Math.sin((x + y) * TAU / N * 2);
+  if (look === 1) for (let i = 0; i < 120; i++) { const x = Math.floor(hash(i, 1, 61) * N), y = Math.floor(hash(i, 2, 61) * N), l = 10 + hash(i, 3, 61) * 22; for (let j = 0; j < l; j++) { const q = Math.round(Math.sin(j * 0.3 + i) * 1.4); put(x + j, y + q, 2); put(x + j, y + q + 1, 1); } }
+  else if (look === 3) for (let i = 0; i < 260; i++) { const x = Math.floor(hash(i, 1, 61) * N), y = Math.floor(hash(i, 2, 61) * N); if (i % 5) put(x, y, 1); else for (let j = 0; j < 12; j++) put(x + j, y + Math.round(Math.sin(j / 11 * Math.PI) * -1.6), 2); }
+  else for (let i = 0; i < 2300; i++) { const x = Math.floor(hash(i, 1, 61) * N), y = Math.floor(hash(i, 2, 61) * N), q = thick(x, y); if (q < 0.1 && hash(i, 3, 61) > 0.16) continue; const c = hash(i, 4, 61) < 0.42 ? 1 : 2, s = hash(i, 5, 61) < 0.5 ? 1 : -1; put(x, y, c); put(x, y - 1, c); put(x + s, y - 2, c); put(x + s, y - 3, c); if (q > 1) { put(x - s * 2, y, c); put(x - s * 2, y - 1, c); put(x - s * 3, y - 2, c); } }
+  return _wild[look] = t;
+}
+// is the stone whose middle is here laid, or has the ground taken over?
+function pavedAt(T, o, isRoom, x, y) {
+  const n = hash(Math.round(x), Math.round(y), 58); if (!isRoom) return (o.w > o.h ? Math.abs(y - (o.y + o.h / 2) * TS) : Math.abs(x - (o.x + o.w / 2) * TS)) < 17 + n * 11;
+  const X = (o.mx + 0.5) * TS, Y = (o.my + 0.5) * TS, ax = Math.abs(x - X), ay = Math.abs(y - Y), edge = Math.min(x - o.x * TS, (o.x + o.w) * TS - x, y - o.y * TS, (o.y + o.h) * TS - y); for (let i = 1; i < o.doors.length; i += 3) { const [dx, dy, v] = o.doors[i]; if (v ? ax < 15 + n * 10 && (dy * TS - Y) * (y - Y) > 0 : ay < 15 + n * 10 && (dx * TS - X) * (x - X) > 0) return true; }
+  if (T.all) return edge > 12 + n * 20 && Math.sin(x * 0.021 + o.id) + Math.sin(y * 0.027 + o.id * 2) + Math.sin((x + y) * 0.013) < 1.75 + n * 0.5;
+  return (ax / (o.w * TS * 0.27)) ** 4 + (ay / (o.h * TS * 0.27)) ** 4 < 0.75 + n * 0.6;
+}
+
 // --- painting one room or hallway, plus the wall around it ------------------------------------------------------
 function* paintSteps(L, o, isRoom) { // every "yield" is a place where the painting may pause until the next frame
   const A = artA(), Q = decorOf(L.look), th = LOOKS[L.look], G5 = th.g, D = 1 / artK(), P = 3, x0 = o.x - P, y0 = o.y - P - 1, b = new Buf(Math.ceil((o.w + P * 2) * TS * D), Math.ceil((o.h + P * 2 + 1) * TS * D));
+  const T = pavePattern(L.look), wild = wildPattern(L.look);
   const px = wx => (wx - x0 * TS) * D, py = wy => (wy - y0 * TS) * D, m = (x, y) => L.map[y * L.W + x], own = (x, y) => x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h;
   for (let j = 0; j < b.h; j++) {
     if (j % 12 === 0) yield;
     const wy = y0 * TS + (j + 0.5) / D, ty = Math.floor(wy / TS); if (ty < o.y || ty >= o.y + o.h) continue;
-    const row = Math.floor(wy * D / 3), jit = (hash(row, 7) - 0.5) * 24, wa = Math.round(wy * D), sm = th.seam, course = sm ? Math.floor(wa / sm[1]) : 0;
+    const row = Math.floor(wy * D / 3), jit = (hash(row, 7) - 0.5) * 24, wa = Math.round(wy * D), py0 = (wa % T.H + T.H) % T.H * T.W, wy0 = (wa & 255) << 8;
     for (let i = 0; i < b.w; i++) {
       const wx = x0 * TS + (i + 0.5) / D, tx = Math.floor(wx / TS); if (tx < o.x || tx >= o.x + o.w) continue;
       const u = wx + jit, v = row * 3 / D, d = isRoom ? Math.min(u / TS - o.x, o.x + o.w - u / TS, (v / TS - o.y) * 1.15, (o.y + o.h - v / TS) * 1.15) : 0.8;
       const s = 1.2 - d * 0.19 + Math.sin(u * 0.045 + v * 0.05) * 0.12 + Math.sin(u * 0.021 - v * 0.08 + 2) * 0.13; let k = s < 0.12 ? 0 : s < 0.48 ? 1 : s < 0.82 ? 2 : s < 1.16 ? 3 : 4;
-      if (sm && (wa % sm[1] === 0 || (Math.round(wx * D) + (course % 2) * (sm[0] >> 1) + course * 7) % sm[0] === 0)) k = Math.min(4, k + 1);
+      const xa = Math.round(wx * D), z = py0 + (xa % T.W + T.W) % T.W; if (pavedAt(T, o, isRoom, (xa + T.dx[z]) / D, (wa + T.dy[z]) / D)) { b.d[j * b.w + i] = T.c[k][T.t[z]]; continue; } const g = wild[wy0 + (xa & 255)]; if (g) k = g === 1 ? Math.max(0, k - 1) : Math.min(4, k + 1);
       b.d[j * b.w + i] = G5[k];
     }
   }
@@ -166,13 +216,10 @@ function* paintSteps(L, o, isRoom) { // every "yield" is a place where the paint
   // loose brush strokes, grass and tiny flowers
   for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) {
     const h = hash(x, y, 3), X = Math.round(px((x + hash(x, y, 4) * 0.6) * TS)), Y = Math.round(py((y + 0.2 + hash(x, y, 5) * 0.5) * TS)); if (m(x, y) !== 1) continue;
-    if (h < 0.16) { const k = G5.indexOf(b.d[Y * b.w + X]), n = G5[k > 0 && h < 0.08 ? k - 1 : Math.min(4, k + 1)], l = 6 + Math.floor(h * 60); b.rect(X, Y, l, 1, n); b.rect(X + 2, Y + 1, l - 1, 1, n); }
+    const bare = G5.indexOf(b.d[Y * b.w + X]); if (bare < 0 && h < 0.985) continue;
+    if (h < 0.1) { const k = bare, n = G5[k > 0 && h < 0.08 ? k - 1 : Math.min(4, k + 1)], l = 6 + Math.floor(h * 60); for (let i = 0; i <= l; i++) for (let j = 0; j < 2; j++) { const at = (Y + j) * b.w + X + i + j; if (G5.includes(b.d[at])) b.d[at] = n; } }
     else if (h > 0.955) b.stamp(Q.tuft, X, Y); else if (h > 0.93) b.stamp(Q.dabs[h > 0.942 ? 1 : 0], X, Y);
   }
-  // stepping stones from the middle of a room to each way out, and along hallways
-  const lane = (ax, ay, bx, by) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 25)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, w = (i % 2 ? 1 : -1) * 4, v = Math.abs(bx - ax) > Math.abs(by - ay), x = ax + (bx - ax) * t + (v ? 0 : w), y = ay + (by - ay) * t + (v ? w : 0); if (m(Math.floor(x / TS), Math.floor(y / TS)) !== 1) continue; const q = Q.stones[i % 3]; b.stamp(q, px(x) - q.w / 2, py(y) - q.h / 2); } };
-  if (isRoom) { const cx = (o.mx + 0.5) * TS, cy = (o.my + 0.5) * TS; for (let i = 1; i < o.doors.length; i += 3) { const [dx, dy, v] = o.doors[i]; v ? lane(cx, cy, cx, (dy + 0.5) * TS) : lane(cx, cy, (dx + 0.5) * TS, cy); } }
-  else if (o.w > o.h) lane(o.x * TS, (o.y + 1.5) * TS, (o.x + o.w) * TS, (o.y + 1.5) * TS); else lane((o.x + 1.5) * TS, o.y * TS, (o.x + 1.5) * TS, (o.y + o.h) * TS);
   yield;
   // walls: a big soft bank round the edge, smaller clumps in the middle
   const back = [], front = [], inner = [], shade = [], cast = [], f = (x, y) => m(x, y) === 1;
