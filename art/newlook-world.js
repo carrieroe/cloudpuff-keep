@@ -297,7 +297,7 @@ buildCast = () => {}; // the old characters are not used here, and drawing them 
 
 buildUpper = function () {
   buildNewCast(); buildTreats();
-  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = newDrawHud; // ui.js has loaded by now
+  drawEnd = newDrawEnd; drawTitle = newDrawTitle; drawCursor = newDrawCursor; panel = newPanel; button = newButton; drawXpBar = newXpBar; drawHud = newDrawHud; drawLevelUp = newDrawLevelUp; // ui.js has loaded by now
   for (const id of NEW_FOES) SPR.foe[id] = lazyPoses(id); for (const id of NEW_BOSSES) SPR.boss[id] = lazyPoses(id);
 };
 saveBest = won => addScore(won); // the test copy keeps its own scoreboard and never touches the real game's best run
