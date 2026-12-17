@@ -100,6 +100,52 @@ function sunShade(b, list, a) {
   const w = b.w, done = new Uint8Array(w * b.h), seen = new Map(), dark = c => { let v = seen.get(c); if (v === undefined) { const q = (s, t) => Math.round((c >> s & 255) * (1 - a) + t * a); seen.set(c, v = (255 << 24 | q(16, 104) << 16 | q(8, 36) << 8 | q(0, 48)) >>> 0); } return v; };
   for (const [cx, cy, r] of list) for (let y = Math.max(0, Math.ceil(cy - r * 0.8)), ry = r * 0.8; y <= cy + ry && y < b.h; y++) { const h = r * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)), x1 = Math.min(w, Math.round(cx + h)); for (let x = Math.max(0, Math.round(cx - h)); x < x1; x++) { const i = y * w + x; if (!done[i] && b.d[i]) { done[i] = 1; b.d[i] = dark(b.d[i]); } } }
 }
+// --- foliage: clumps of overlapping leaves, bright at the crown and sinking into cool shade, with ragged edges -------------
+// one leaf, pointing any of 16 ways: 1 is the leaf, 2 its lit edge, 3 the shade it throws on the leaves below
+const _leafs = {};
+function leafMask(len, wid, round, dir) {
+  const key = [len, wid, round, dir].join(); if (_leafs[key]) return _leafs[key]; const a = dir * TAU / 16, ux = Math.cos(a), uy = Math.sin(a), R = len + 1, n = R * 2 + 1, m = new Uint8Array(n * n), on = (x, y) => x >= 0 && y >= 0 && x < n && y < n && m[y * n + x] === 1;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = x - R, dy = y - R, t = (dx * ux + dy * uy) / len + 0.5, s = Math.abs(dy * ux - dx * uy), w = round ? Math.sqrt(Math.max(0, 1 - (t * 2 - 1) ** 2)) : t < 0.4 ? 0.55 + t * 1.12 : (1 - t) / 0.6; if (t >= 0 && t <= 1 && s <= w * wid / 2 + 0.25) m[y * n + x] = 1; }
+  const out = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (on(x, y)) out.push([x - R, y - R, (!on(x - 1, y) || !on(x, y - 1)) && !(on(x - 1, y) && on(x, y - 1)) && dir % 16 !== 99 && !on(x - 1, y - 1) ? 2 : 1]); else if (on(x, y - 1) || on(x - 1, y - 1)) out.push([x - R, y - R, 3]);
+  return _leafs[key] = out.sort((p, q) => q[2] - p[2]);
+}
+// list: [x, y, r] from the back to the front. tones run deep to light. o: len, wid and round shape the leaf; trim dresses each clump
+function* leafSteps(b, list, tones, o) {
+  const T = tones.map(u32), edge = u32(mix(tones[0], '#1c1444', 0.42)), under = u32(mix(tones[0], '#2c2060', 0.18)), hi = u32(mix(tones[4], '#ffffff', 0.4)), { len = 8, wid = 5, round = 0, trim } = o; let n = 0;
+  list = list.filter(q => q[2] > 4).sort((p, q) => p[1] - q[1]);
+  const put = (x, y, dir, shape, f, s) => { for (const [dx, dy, k] of shape(dir)) { const c = k === 1 ? f : k === 3 ? s : f === T[4] ? hi : f; if (c) b.put(x + dx, y + dy, c); } }, leaf = d => leafMask(len, wid, round, d), way = a => ((Math.round(a / TAU * 16) % 16) + 16) % 16;
+  for (const [x, y, r] of list) { // first a ragged dark rim round the whole bush, so the clumps inside it melt together
+    const k = Math.max(9, Math.round(r * 1.15)); b.ell(x, y, r, r * 0.86, edge); for (let i = 0; i < k; i++) { const a = (i + hash(Math.round(x), i, 3) * 0.7) * TAU / k, X = Math.round(x + Math.cos(a) * (r - 1.5)), Y = Math.round(y + Math.sin(a) * (r * 0.86 - 1.5)); for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(X + ox, Y + oy, way(a + 0.2), leaf, edge, 0); } if (++n % 6 === 0) yield;
+  }
+  for (const [x, y, r] of list) {
+    const hx = x - r * 0.16, hy = y - r * 0.36, sx = Math.round(x); b.ell(x, y, r - 1, (r - 1) * 0.86, under);
+    for (let q = r; q > -2; q -= round ? 4 : 3.4) { // rings of leaves from the rim inwards, each lying over the one outside it, like petals
+      const e = Math.max(0, q), k = Math.max(1, Math.round(e * TAU * 0.93 / (wid + 0.6))), turn = hash(sx, Math.round(q), 5) * TAU;
+      for (let i = 0; i < k; i++) {
+        const h = hash(sx + i, Math.round(q * 3), Math.round(y)), a = turn + (i + (h - 0.5) * 0.6) * TAU / k, f = e / r, cx = hx + (x - hx) * f, cy = hy + (y - hy) * f, X = Math.round(cx + Math.cos(a) * (e - 1.5)), Y = Math.round(cy + Math.sin(a) * (e - 1.5) * 0.86);
+        const u = (X - x) / r, v = (Y - y) / r, glow = 4.1 - Math.hypot(u + 0.2, (v + 0.42) * 1.05) * 2.75 - Math.max(0, v) * 0.7 + (h - 0.5) * 1.15, t = Math.max(0, Math.min(4, Math.round(glow))); put(X, Y, way(Math.atan2(Math.sin(a) + 0.35, Math.cos(a))), leaf, T[t], T[Math.max(0, t - 1)] === T[t] ? under : T[Math.max(0, t - 1)]);
+      }
+    }
+    if (trim) for (let i = 0, m = Math.round(r / 6); i < m; i++) { // flowers or berries, mostly on the sunny side
+      const h = hash(sx, i, 21); if (h > trim.much) continue; const a = hash(sx, i, 22) * TAU, d = Math.sqrt(hash(sx, i, 23)) * r * 0.68, X = Math.round(x - r * 0.08 + Math.cos(a) * d), Y = Math.round(y - r * 0.2 + Math.sin(a) * d * 0.75), c = u32(trim.c[i % trim.c.length]), dk = u32(trim.dark);
+      if (trim.kind === 'berry') { b.rect(X - 1, Y - 2, 3, 5, dk); b.rect(X - 2, Y - 1, 5, 3, dk); b.rect(X - 1, Y - 1, 3, 3, c); b.put(X - 1, Y - 1, u32('#ffffff')); }
+      else { b.rect(X - 1, Y + 3, 3, 1, dk); b.rect(X + 2, Y + 2, 2, 1, dk); b.rect(X - 1, Y - 2, 3, 5, c); b.rect(X - 2, Y - 1, 5, 3, c); if (trim.kind === 'star') { b.put(X, Y - 3, c); b.put(X, Y + 3, c); b.put(X - 3, Y, c); b.put(X + 3, Y, c); } b.rect(X, Y, 1, 1, u32(trim.eye)); b.put(X - 1, Y - 1, u32('#ffffff')); }
+    }
+    if (++n % 2 === 0) yield;
+  }
+}
+// grass growing up round the foot of a bush, so it belongs to the ground
+function skirt(b, list, ground) { for (const [x, y, r] of list) for (let i = 0, m = Math.round(r * 0.9); i < m; i++) { const a = Math.PI * (0.02 + 0.96 * (i + hash(Math.round(x), i, 31)) / m), X = Math.round(x + Math.cos(a) * (r + 1)), Y = Math.round(y + Math.sin(a) * (r * 0.86 + 1.5)), h = hash(Math.round(x), i, 32); if (h < 0.3) continue; const c = ground[h > 0.75 ? 1 : 0], s = Math.cos(a) > 0 ? 1 : -1; b.put(X, Y, c); b.put(X, Y + 1, c); b.put(X + s, Y - 1, c); if (h > 0.6) b.put(X + s * 2, Y - 2, c); } }
+// how each floor's plants grow: garden leaves, island blossom, moonlit fern, snow blossom, autumn, storm bloom
+const PLANTS = [
+  { inner: { len: 9, wid: 5, trim: { kind: 'flower', c: ['#ffffff', '#ffc4dc'], eye: '#ffd257', dark: '#2e7c74', much: 0.55 } } },
+  { wall: { len: 11, wid: 5 }, inner: { len: 7, wid: 6, round: 1, trim: { kind: 'flower', c: ['#fff8e8', '#ffe890'], eye: '#f48c54', dark: '#b04878', much: 0.5 } } },
+  { wall: { len: 9, wid: 5 }, back: { len: 9, wid: 5 }, inner: { len: 11, wid: 4, trim: { kind: 'star', c: ['#ffe890', '#fff8d0'], eye: '#ffffff', dark: '#48308c', much: 0.45 } } },
+  { inner: { len: 7, wid: 6, round: 1, trim: { kind: 'berry', c: ['#ffffff', '#b4ecff'], dark: '#c8588c', much: 0.4 } } },
+  { wall: { len: 9, wid: 7 }, back: { len: 9, wid: 7 }, inner: { len: 8, wid: 6, trim: { kind: 'berry', c: ['#fc7c5c', '#ffb454'], dark: '#2c5c50', much: 0.6 } } },
+  { inner: { len: 10, wid: 5, trim: { kind: 'star', c: ['#c8f4ff', '#fff4a0'], eye: '#ffffff', dark: '#1c4068', much: 0.45 } } },
+];
+
 // --- painting one room or hallway, plus the wall around it ------------------------------------------------------
 function* paintSteps(L, o, isRoom) { // every "yield" is a place where the painting may pause until the next frame
   const A = artA(), Q = decorOf(L.look), th = LOOKS[L.look], G5 = th.g, D = 1 / artK(), P = 3, x0 = o.x - P, y0 = o.y - P - 1, b = new Buf(Math.ceil((o.w + P * 2) * TS * D), Math.ceil((o.h + P * 2 + 1) * TS * D));
@@ -137,8 +183,7 @@ function* paintSteps(L, o, isRoom) { // every "yield" is a place where the paint
    
     back.push([X + sx * 15 * D, Y + sy * 15 * D, r * (1 + hash(x, y, 11) * 0.3)]);
   }
-  const dabs = (list, [a, c], flower) => { for (const [x, y, r] of list) for (let i = 0; i < 5; i++) { const t = hash(Math.round(x), Math.round(y), i) * TAU, X = Math.round(x + Math.cos(t) * r * 0.55), Y = Math.round(y - 3 + Math.sin(t) * r * 0.45), k = u32(i % 2 ? a : c); b.rect(X, Y, 3, 1, k); b.put(X - 1, Y + 1, k); b.put(X + 3, Y + 1, k); if (flower && i === 4 && hash(Math.round(x), 4, 4) < 0.3) b.stamp(Q.dabs[1], X, Y); } };
-  yield* puffSteps(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); yield; sunShade(b, cast, MOODS[L.look].sun[2]); yield* puffSteps(b, front, PUFF, th.wall); if (th.leafy) dabs(front, th.leafy); inner.sort((p, q) => p[1] - q[1]); yield* puffSteps(b, inner, PUFF_IN, th.inner); dabs(inner, th.bits, 1);
+  const grow = PLANTS[L.look]; if (grow.back) yield* leafSteps(b, back, [th.back[0], ...th.back], grow.back); else yield* puffSteps(b, back, PUFF_BACK, th.back); for (const [x, y, r] of shade) b.ell(x, y, r, r * 0.8, G5[4]); yield; sunShade(b, cast, MOODS[L.look].sun[2]); if (grow.wall) yield* leafSteps(b, front, th.wall, grow.wall); else yield* puffSteps(b, front, PUFF, th.wall); skirt(b, inner, [G5[4], G5[3]]); yield* leafSteps(b, inner, th.inner, grow.inner);
   yield;
   // things growing along the back wall
   o.glows = [];
